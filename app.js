@@ -8,20 +8,20 @@
    browser and the build can never disagree about what a number means. This file
    decides what is shown and in what order. */
 
-import * as saved from './lib/saved-books.mjs?v=e848e0af84';
-import { RETAILERS, linkFor, canFindCopy } from './lib/retailers.mjs?v=e848e0af84';
-import { createAnalytics } from './lib/analytics.mjs?v=e848e0af84';
-import { buildTasteModel, tunedTotal, explore, MIN_SIGNAL, MIN_JUDGMENTS, MAX_ADJUSTMENT } from './lib/taste.mjs?v=e848e0af84';
-import { outOfTen, RECOMMEND_AT } from './lib/recommend.mjs?v=e848e0af84';
-import { rescore, isEmpty, bandKey, AVERSION_STRENGTHS, MAX_AVERSIONS, EMPTY as EMPTY_OVERRIDES } from './lib/overrides.mjs?v=e848e0af84';
-import { READS, REFUSALS, MIN_PICKS, answersReady, chipsFor, groupedChipsFor, buildProfile } from './lib/onboard.mjs?v=e848e0af84';
-import * as sync from './lib/sync.mjs?v=e848e0af84';
-import * as push from './lib/push.mjs?v=e848e0af84';
-import { jacketFor } from './lib/jacket.mjs?v=e848e0af84';
-import { cleanBlurb, bestBlurb } from './lib/blurb.mjs?v=e848e0af84';
-import { coverFor, fillsSlot } from './lib/cover.mjs?v=e848e0af84';
-import { buildIndex as buildSearchIndex, search as runSearch, EXAMPLES as SEARCH_EXAMPLES } from './lib/search.mjs?v=e848e0af84';
-import { askEnabled, askByMeaning } from './lib/ask.mjs?v=e848e0af84';
+import * as saved from './lib/saved-books.mjs?v=bc0774748e';
+import { RETAILERS, linkFor, canFindCopy } from './lib/retailers.mjs?v=bc0774748e';
+import { createAnalytics } from './lib/analytics.mjs?v=bc0774748e';
+import { buildTasteModel, tunedTotal, explore, MIN_SIGNAL, MIN_JUDGMENTS, MAX_ADJUSTMENT } from './lib/taste.mjs?v=bc0774748e';
+import { outOfTen, RECOMMEND_AT } from './lib/recommend.mjs?v=bc0774748e';
+import { rescore, isEmpty, bandKey, AVERSION_STRENGTHS, MAX_AVERSIONS, EMPTY as EMPTY_OVERRIDES } from './lib/overrides.mjs?v=bc0774748e';
+import { READS, REFUSALS, MIN_PICKS, answersReady, chipsFor, groupedChipsFor, buildProfile } from './lib/onboard.mjs?v=bc0774748e';
+import * as sync from './lib/sync.mjs?v=bc0774748e';
+import * as push from './lib/push.mjs?v=bc0774748e';
+import { jacketFor } from './lib/jacket.mjs?v=bc0774748e';
+import { cleanBlurb, bestBlurb } from './lib/blurb.mjs?v=bc0774748e';
+import { coverFor, fillsSlot } from './lib/cover.mjs?v=bc0774748e';
+import { buildIndex as buildSearchIndex, search as runSearch, EXAMPLES as SEARCH_EXAMPLES } from './lib/search.mjs?v=bc0774748e';
+import { askEnabled, askByMeaning } from './lib/ask.mjs?v=bc0774748e';
 
 (() => {
   'use strict';
@@ -191,6 +191,8 @@ import { askEnabled, askByMeaning } from './lib/ask.mjs?v=e848e0af84';
 
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) =>
     ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  // A link from a feed goes into an href only if it is a web address; esc() alone lets javascript: through.
+  const safeUrl = (u) => (/^https?:\/\//i.test(String(u ?? '').trim()) ? String(u).trim() : '#');
 
   const ico = (name, cls = 'ico') => `<svg class="${cls}" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-${name}"/></svg>`;
 
@@ -647,7 +649,7 @@ import { askEnabled, askByMeaning } from './lib/ask.mjs?v=e848e0af84';
     const review = readFrom(e) === 'reviews';
     const lead = review ? 'Reviewed in' : fromAuthor(e) ? 'The author’s own account, at' : 'Listed by';
     const others = review && e.reviewCount > 1 ? e.reviewCount - 1 : 0;
-    return `<a class="row-source" href="${esc(m.reviewUrl)}" target="_blank" rel="noopener noreferrer"
+    return `<a class="row-source" href="${esc(safeUrl(m.reviewUrl))}" target="_blank" rel="noopener noreferrer"
       data-action="review" data-id="${esc(e.id)}" data-source="${esc(m.source.id)}"
       aria-label="${esc(`${lead} ${m.source.name}. Opens the ${review ? 'review' : 'source'} in a new tab.`)}">
       <span>${lead} <b>${esc(m.source.name)}</b>${others ? `, and ${others} more` : ''}</span>
@@ -2748,7 +2750,7 @@ import { askEnabled, askByMeaning } from './lib/ask.mjs?v=e848e0af84';
           <span class="quote-source">${esc(cited.source.name)} · ${esc(fmtDate(cited.reviewDate))}${cited.byline ? ` · ${esc(cited.byline)}` : ''}</span>
         </blockquote>`
         : `<p class="dossier-facts">${esc(cited.source.name)} · ${esc(fmtDate(cited.reviewDate))}${cited.byline ? ` · ${esc(cited.byline)}` : ''}</p>`}
-        <p><a href="${esc(cited.reviewUrl)}" target="_blank" rel="noopener">${
+        <p><a href="${esc(safeUrl(cited.reviewUrl))}" target="_blank" rel="noopener">${
           e.reviewCount > 0 ? `Read the ${esc(cited.source.short)} review` : `Open the ${esc(cited.source.short)} source`} ↗</a></p>
       </section>` : ''}
 
