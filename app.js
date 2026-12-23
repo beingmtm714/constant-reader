@@ -8,20 +8,20 @@
    browser and the build can never disagree about what a number means. This file
    decides what is shown and in what order. */
 
-import * as saved from './lib/saved-books.mjs?v=08ab528ec9';
-import { RETAILERS, linkFor, canFindCopy } from './lib/retailers.mjs?v=08ab528ec9';
-import { createAnalytics } from './lib/analytics.mjs?v=08ab528ec9';
-import { buildTasteModel, tunedTotal, explore, MIN_SIGNAL, MIN_JUDGMENTS, MAX_ADJUSTMENT } from './lib/taste.mjs?v=08ab528ec9';
-import { outOfTen, RECOMMEND_AT } from './lib/recommend.mjs?v=08ab528ec9';
-import { rescore, isEmpty, bandKey, AVERSION_STRENGTHS, MAX_AVERSIONS, EMPTY as EMPTY_OVERRIDES } from './lib/overrides.mjs?v=08ab528ec9';
-import { READS, REFUSALS, MIN_PICKS, answersReady, chipsFor, groupedChipsFor, buildProfile } from './lib/onboard.mjs?v=08ab528ec9';
-import * as sync from './lib/sync.mjs?v=08ab528ec9';
-import * as push from './lib/push.mjs?v=08ab528ec9';
-import { jacketFor } from './lib/jacket.mjs?v=08ab528ec9';
-import { cleanBlurb, bestBlurb } from './lib/blurb.mjs?v=08ab528ec9';
-import { coverFor, fillsSlot } from './lib/cover.mjs?v=08ab528ec9';
-import { buildIndex as buildSearchIndex, search as runSearch, EXAMPLES as SEARCH_EXAMPLES } from './lib/search.mjs?v=08ab528ec9';
-import { webEnabled, wake, askClaude, inArchive } from './lib/ask.mjs?v=08ab528ec9';
+import * as saved from './lib/saved-books.mjs?v=46f09cead6';
+import { RETAILERS, linkFor, canFindCopy } from './lib/retailers.mjs?v=46f09cead6';
+import { createAnalytics } from './lib/analytics.mjs?v=46f09cead6';
+import { buildTasteModel, tunedTotal, explore, MIN_SIGNAL, MIN_JUDGMENTS, MAX_ADJUSTMENT } from './lib/taste.mjs?v=46f09cead6';
+import { outOfTen, RECOMMEND_AT } from './lib/recommend.mjs?v=46f09cead6';
+import { rescore, isEmpty, bandKey, AVERSION_STRENGTHS, MAX_AVERSIONS, EMPTY as EMPTY_OVERRIDES } from './lib/overrides.mjs?v=46f09cead6';
+import { READS, REFUSALS, MIN_PICKS, answersReady, chipsFor, groupedChipsFor, buildProfile } from './lib/onboard.mjs?v=46f09cead6';
+import * as sync from './lib/sync.mjs?v=46f09cead6';
+import * as push from './lib/push.mjs?v=46f09cead6';
+import { jacketFor } from './lib/jacket.mjs?v=46f09cead6';
+import { cleanBlurb, bestBlurb, isUsableBlurb } from './lib/blurb.mjs?v=46f09cead6';
+import { coverFor, fillsSlot } from './lib/cover.mjs?v=46f09cead6';
+import { buildIndex as buildSearchIndex, search as runSearch, EXAMPLES as SEARCH_EXAMPLES } from './lib/search.mjs?v=46f09cead6';
+import { webEnabled, wake, askClaude, inArchive } from './lib/ask.mjs?v=46f09cead6';
 
 (() => {
   'use strict';
@@ -2653,18 +2653,23 @@ import { webEnabled, wake, askClaude, inArchive } from './lib/ask.mjs?v=08ab528e
     // one is quoted instead, which is better than either.
     const blurb = blurbOf(e, 420);
     const same = (t) => normalizeQuote(t) === normalizeQuote(blurb);
+    // The quote goes through the same cleaner as the description above it.
+    const quotable = (x) => {
+      const t = cleanBlurb(x.standfirst || '', { title: b.title, author: b.author });
+      return isUsableBlurb(t) ? t : '';
+    };
     // A second review with something else to say, where there is one — 114 books
     // in the archive have one. `cited` is the review this section is about
     // whether or not it has a quote left to give.
     const fresh = blurb
-      ? e.mentions.find((x) => (x.standfirst || '').trim() && !same(x.standfirst))
+      ? e.mentions.find((x) => quotable(x) && !same(quotable(x)))
       : m;
     const cited = fresh || m;
     // Where the only standfirst is the sentence already printed above, the block
     // keeps its attribution and its link and drops the repetition. Suppressing
     // the whole section instead took the way out to the actual review with it,
     // on 662 of 823 books.
-    const quote = fresh?.standfirst || '';
+    const quote = fresh ? quotable(fresh) : '';
 
     const buys = canFindCopy(buyIds(e)) ? RETAILERS.map((r) => {
       const link = linkFor(r.id, buyIds(e), AFFILIATES);
