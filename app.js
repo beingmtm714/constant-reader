@@ -8,20 +8,20 @@
    browser and the build can never disagree about what a number means. This file
    decides what is shown and in what order. */
 
-import * as saved from './lib/saved-books.mjs?v=0660443039';
-import { RETAILERS, linkFor, canFindCopy } from './lib/retailers.mjs?v=0660443039';
-import { createAnalytics } from './lib/analytics.mjs?v=0660443039';
-import { buildTasteModel, tunedTotal, explore, MIN_SIGNAL, MIN_JUDGMENTS, MAX_ADJUSTMENT } from './lib/taste.mjs?v=0660443039';
-import { outOfTen, RECOMMEND_AT } from './lib/recommend.mjs?v=0660443039';
-import { rescore, isEmpty, bandKey, AVERSION_STRENGTHS, MAX_AVERSIONS, EMPTY as EMPTY_OVERRIDES } from './lib/overrides.mjs?v=0660443039';
-import { READS, REFUSALS, MIN_PICKS, answersReady, chipsFor, groupedChipsFor, buildProfile } from './lib/onboard.mjs?v=0660443039';
-import * as sync from './lib/sync.mjs?v=0660443039';
-import * as push from './lib/push.mjs?v=0660443039';
-import { jacketFor } from './lib/jacket.mjs?v=0660443039';
-import { cleanBlurb, bestBlurb } from './lib/blurb.mjs?v=0660443039';
-import { coverFor, fillsSlot } from './lib/cover.mjs?v=0660443039';
-import { buildIndex as buildSearchIndex, search as runSearch, EXAMPLES as SEARCH_EXAMPLES } from './lib/search.mjs?v=0660443039';
-import { webEnabled, wake, askClaude, inArchive } from './lib/ask.mjs?v=0660443039';
+import * as saved from './lib/saved-books.mjs?v=b127905eea';
+import { RETAILERS, linkFor, canFindCopy } from './lib/retailers.mjs?v=b127905eea';
+import { createAnalytics } from './lib/analytics.mjs?v=b127905eea';
+import { buildTasteModel, tunedTotal, explore, MIN_SIGNAL, MIN_JUDGMENTS, MAX_ADJUSTMENT } from './lib/taste.mjs?v=b127905eea';
+import { outOfTen, RECOMMEND_AT } from './lib/recommend.mjs?v=b127905eea';
+import { rescore, isEmpty, bandKey, AVERSION_STRENGTHS, MAX_AVERSIONS, EMPTY as EMPTY_OVERRIDES } from './lib/overrides.mjs?v=b127905eea';
+import { READS, REFUSALS, MIN_PICKS, answersReady, chipsFor, groupedChipsFor, buildProfile } from './lib/onboard.mjs?v=b127905eea';
+import * as sync from './lib/sync.mjs?v=b127905eea';
+import * as push from './lib/push.mjs?v=b127905eea';
+import { jacketFor } from './lib/jacket.mjs?v=b127905eea';
+import { cleanBlurb, bestBlurb } from './lib/blurb.mjs?v=b127905eea';
+import { coverFor, fillsSlot } from './lib/cover.mjs?v=b127905eea';
+import { buildIndex as buildSearchIndex, search as runSearch, EXAMPLES as SEARCH_EXAMPLES } from './lib/search.mjs?v=b127905eea';
+import { webEnabled, wake, askClaude, inArchive } from './lib/ask.mjs?v=b127905eea';
 
 (() => {
   'use strict';
