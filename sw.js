@@ -75,7 +75,7 @@ self.addEventListener('push', (event) => {
     try {
       text = await roundup();
     } catch {
-      text = { title: 'Constant Reader', body: 'Your roundup is ready.' };
+      text = { title: 'Constant Reader', body: 'New books are ready for you.' };
     }
     await self.registration.showNotification(text.title, {
       body: text.body,

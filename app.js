@@ -8,20 +8,20 @@
    browser and the build can never disagree about what a number means. This file
    decides what is shown and in what order. */
 
-import * as saved from './lib/saved-books.mjs?v=b127905eea';
-import { RETAILERS, linkFor, canFindCopy } from './lib/retailers.mjs?v=b127905eea';
-import { createAnalytics } from './lib/analytics.mjs?v=b127905eea';
-import { buildTasteModel, tunedTotal, explore, MIN_SIGNAL, MIN_JUDGMENTS, MAX_ADJUSTMENT } from './lib/taste.mjs?v=b127905eea';
-import { outOfTen, RECOMMEND_AT } from './lib/recommend.mjs?v=b127905eea';
-import { rescore, isEmpty, bandKey, AVERSION_STRENGTHS, MAX_AVERSIONS, EMPTY as EMPTY_OVERRIDES } from './lib/overrides.mjs?v=b127905eea';
-import { READS, REFUSALS, MIN_PICKS, answersReady, chipsFor, groupedChipsFor, buildProfile } from './lib/onboard.mjs?v=b127905eea';
-import * as sync from './lib/sync.mjs?v=b127905eea';
-import * as push from './lib/push.mjs?v=b127905eea';
-import { jacketFor } from './lib/jacket.mjs?v=b127905eea';
-import { cleanBlurb, bestBlurb } from './lib/blurb.mjs?v=b127905eea';
-import { coverFor, fillsSlot } from './lib/cover.mjs?v=b127905eea';
-import { buildIndex as buildSearchIndex, search as runSearch, EXAMPLES as SEARCH_EXAMPLES } from './lib/search.mjs?v=b127905eea';
-import { webEnabled, wake, askClaude, inArchive } from './lib/ask.mjs?v=b127905eea';
+import * as saved from './lib/saved-books.mjs?v=08ab528ec9';
+import { RETAILERS, linkFor, canFindCopy } from './lib/retailers.mjs?v=08ab528ec9';
+import { createAnalytics } from './lib/analytics.mjs?v=08ab528ec9';
+import { buildTasteModel, tunedTotal, explore, MIN_SIGNAL, MIN_JUDGMENTS, MAX_ADJUSTMENT } from './lib/taste.mjs?v=08ab528ec9';
+import { outOfTen, RECOMMEND_AT } from './lib/recommend.mjs?v=08ab528ec9';
+import { rescore, isEmpty, bandKey, AVERSION_STRENGTHS, MAX_AVERSIONS, EMPTY as EMPTY_OVERRIDES } from './lib/overrides.mjs?v=08ab528ec9';
+import { READS, REFUSALS, MIN_PICKS, answersReady, chipsFor, groupedChipsFor, buildProfile } from './lib/onboard.mjs?v=08ab528ec9';
+import * as sync from './lib/sync.mjs?v=08ab528ec9';
+import * as push from './lib/push.mjs?v=08ab528ec9';
+import { jacketFor } from './lib/jacket.mjs?v=08ab528ec9';
+import { cleanBlurb, bestBlurb } from './lib/blurb.mjs?v=08ab528ec9';
+import { coverFor, fillsSlot } from './lib/cover.mjs?v=08ab528ec9';
+import { buildIndex as buildSearchIndex, search as runSearch, EXAMPLES as SEARCH_EXAMPLES } from './lib/search.mjs?v=08ab528ec9';
+import { webEnabled, wake, askClaude, inArchive } from './lib/ask.mjs?v=08ab528ec9';
 
 (() => {
   'use strict';
@@ -70,18 +70,16 @@ import { webEnabled, wake, askClaude, inArchive } from './lib/ask.mjs?v=b127905e
   });
 
   const SORTS = [
-    { id: 'fit', label: 'Best fit for me' },
-    { id: 'latest', label: 'Newest reviews' },
-    { id: 'short', label: 'Shortest first' },
+    { id: 'fit', label: 'Best match' },
+    { id: 'latest', label: 'Newest' },
+    { id: 'short', label: 'Shortest' },
     { id: 'title', label: 'Title A–Z' },
   ];
 
-  const PCT_LABEL = 'Best fit for me';
-
   const SCOPES = [
-    { id: 'any', label: 'Everything the profile can place' },
-    { id: 'scored', label: 'Scored' },
-    { id: 'reviewed-unscored', label: 'Described · no score' },
+    { id: 'any', label: 'All' },
+    { id: 'scored', label: 'With a score' },
+    { id: 'reviewed-unscored', label: 'Without a score' },
   ];
 
   const KINDS = [
@@ -91,10 +89,10 @@ import { webEnabled, wake, askClaude, inArchive } from './lib/ask.mjs?v=b127905e
   ];
 
   const ALL_SCOPES = [
-    { id: 'any', label: 'Everything in the archive' },
-    { id: 'scored', label: 'Scored' },
-    { id: 'reviewed-unscored', label: 'Described · no score' },
-    { id: 'awaiting-review', label: 'Not yet described' },
+    { id: 'any', label: 'All' },
+    { id: 'scored', label: 'With a score' },
+    { id: 'reviewed-unscored', label: 'Without a score' },
+    { id: 'awaiting-review', label: 'No description yet' },
   ];
 
   const state = {
@@ -143,15 +141,7 @@ import { webEnabled, wake, askClaude, inArchive } from './lib/ask.mjs?v=b127905e
   function persist(key, value) { localStorage.setItem(key, JSON.stringify(value)); }
 
   function setStatusCard() {
-    const has = hasProfile();
-    $('profile-rev').textContent = has ? String(FEED.profileRevision) : '—';
-    $('profile-rev').parentElement.firstChild.textContent = has ? 'Profile v' : 'No profile yet';
-    if (!has) $('profile-rev').textContent = '';
-    $('threshold-line').textContent = has
-      ? (FEED.recommendShare
-        ? `Top ${Math.round(FEED.recommendShare * 100)}% is recommended`
-        : `${threshold()}+ is recommended`)
-      : `${FEED.books.length} books indexed`;
+    $('threshold-line').textContent = `${count(FEED.books.length)} books`;
   }
 
   function loadPrefs() {
@@ -194,6 +184,14 @@ import { webEnabled, wake, askClaude, inArchive } from './lib/ask.mjs?v=b127905e
 
   const ico = (name, cls = 'ico') => `<svg class="${cls}" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-${name}"/></svg>`;
 
+  // "The Guardian — Fiction" is how the build tells one paper's feeds apart.
+  const paper = (name) => String(name || '').split(' — ')[0];
+
+  const count = (n) => Number(n).toLocaleString('en-US');
+
+  // "a, b, and c", with the comma before the last one.
+  const listOf = (xs) => (xs.length < 3 ? xs.join(' and ') : `${xs.slice(0, -1).join(', ')}, and ${xs[xs.length - 1]}`);
+
   const cssId = (s) => String(s).replace(/[^a-z0-9]/gi, '-');
 
   function fmtDate(iso) {
@@ -217,11 +215,11 @@ import { webEnabled, wake, askClaude, inArchive } from './lib/ask.mjs?v=b127905e
   // say so rather than borrow the phrasing.
   function rebuiltPhrase(iso) {
     const t = Date.parse(iso || '');
-    if (!t) return 'Rebuild time unknown';
+    if (!t) return 'Update time unknown';
     const d = new Date(t);
     const sameDay = d.toDateString() === new Date().toDateString();
-    if (!sameDay) return `Rebuilt ${relative(iso)}`;
-    return d.getHours() < 12 ? 'Rebuilt this morning' : 'Rebuilt today';
+    if (!sameDay) return `Updated ${relative(iso)}`;
+    return d.getHours() < 12 ? 'Updated this morning' : 'Updated today';
   }
 
   function greetingWord() {
@@ -358,7 +356,7 @@ import { webEnabled, wake, askClaude, inArchive } from './lib/ask.mjs?v=b127905e
     for (const d of FEED.dimensions) {
       const without = topOf(d.id);
       const fresh = [...without].filter((id) => !base.has(id)).length;
-      if (!worst || fresh > worst.fresh) worst = { name: d.name, id: d.id, fresh, weight: weightOf(d) };
+      if (!worst || fresh > worst.fresh) worst = { name: dimName(d), id: d.id, fresh, weight: weightOf(d) };
     }
     return worst && worst.fresh >= 4 ? worst : null;
   }
@@ -472,7 +470,6 @@ import { webEnabled, wake, askClaude, inArchive } from './lib/ask.mjs?v=b127905e
     confirmed: 'Fiction',
     likely: 'Fiction, probably',
     nonfiction: 'Nonfiction',
-    unknown: 'Unclassified',
   };
 
   // The catalogue's own word, where it is narrower than fiction or nonfiction.
@@ -490,7 +487,9 @@ import { webEnabled, wake, askClaude, inArchive } from './lib/ask.mjs?v=b127905e
   }
 
   function formTags(e) {
-    const out = [{ kind: 'form', label: FORM[e.fiction] || FORM.unknown }];
+    // Nothing where nothing is known: "Unclassified" told a reader about the
+    // filing and not the book.
+    const out = FORM[e.fiction] ? [{ kind: 'form', label: FORM[e.fiction] }] : [];
     for (const t of e.tags || []) {
       if (t.kind === 'genre' && SPECIFIC.has(t.label)) out.push({ kind: 'form', label: t.label });
     }
@@ -510,22 +509,6 @@ import { webEnabled, wake, askClaude, inArchive } from './lib/ask.mjs?v=b127905e
   // the tags.
   const READ_DIMS = ['D1', 'D2', 'D3', 'D4', 'D5'];
   const readTheReview = (e) => READ_DIMS.some((id) => e.score?.dimensions?.[id] && !e.score.dimensions[id].defaulted);
-
-  // What today's shortlist leans toward, counted rather than asserted: the tags
-  // that recur most across the books at the top of the edit.
-  function leanCounts(ranked, n = 4) {
-    const pool = ranked.slice(0, 40);
-    const counts = new Map();
-    for (const { e } of pool) {
-      for (const t of e.tags || []) {
-        if (!REVIEW_TAGS.has(t.kind)) continue;
-        const row = counts.get(t.id) || { label: t.label, kind: t.kind, n: 0 };
-        row.n++;
-        counts.set(t.id, row);
-      }
-    }
-    return [...counts.values()].sort((a, b) => b.n - a.n).slice(0, n);
-  }
 
   // The dimensions a review actually spoke to, strongest first. Everything that
   // explains a score in plain words is built from this.
@@ -554,6 +537,14 @@ import { webEnabled, wake, askClaude, inArchive } from './lib/ask.mjs?v=b127905e
 
   // Why this book is where it is, named as things the reader did.
   //
+  // One name per dimension, in the reader's words, used wherever a dimension is
+  // shown. The profile's own names (Register, Provenance) stay in the data.
+  const DIM_NAMES = {
+    D1: 'Structure', D2: 'Subject', D3: 'Kind of book', D4: 'Writing style',
+    D5: 'Mood', D6: 'Length', D7: 'Publisher', D8: 'Narrator',
+  };
+  const dimName = (d) => DIM_NAMES[d.dimension || d.id] || d.name;
+
   // This line used to be six templated sentences chosen by a hash of the book's
   // id — "Strong on subject, and structure does not let it down", "Subject
   // carries it; structure holds the rest up" — which is generated variety
@@ -573,9 +564,10 @@ import { webEnabled, wake, askClaude, inArchive } from './lib/ask.mjs?v=b127905e
       const rows = own.map((t) => ({ t, row: taste.tags.get(t.id) })).filter((x) => x.row);
       const up = rows.filter((x) => x.row.weight > 0.15).sort((a, b) => b.row.weight - a.row.weight);
       const down = rows.filter((x) => x.row.weight < -0.15).sort((a, b) => a.row.weight - b.row.weight);
-      // A book can carry both. The one that actually moved it is the one named.
-      if (up.length && ((s?.delta ?? 0) >= 0 || !down.length)) return { verb: 'saved', labels: up.map((x) => x.t.label) };
-      if (down.length) return { verb: 'passed on', labels: down.map((x) => x.t.label) };
+      if (up.length && ((s?.delta ?? 0) >= 0 || !down.length)) return { lead: 'Like books you saved', labels: up.map((x) => x.t.label) };
+      // Only where it held the book back. A recommended book used to be
+      // explained by the passes it had survived: "Because you passed on: Fiction".
+      if (down.length && (s?.delta ?? 0) < 0 && !recommendedNow(e, s)) return { lead: 'Like books you turned down', labels: down.map((x) => x.t.label) };
     }
 
     // Otherwise the profile itself, which was built from bands they picked.
@@ -586,7 +578,7 @@ import { webEnabled, wake, askClaude, inArchive } from './lib/ask.mjs?v=b127905e
       const tag = own.find((t) => t.kind === KIND_OF_DIM[dim]);
       if (tag) picked.push(tag.label);
     }
-    if (picked.length) return { verb: 'picked', labels: picked };
+    if (picked.length) return { lead: 'Matches your taste', labels: picked };
     return null;
   }
 
@@ -602,13 +594,13 @@ import { webEnabled, wake, askClaude, inArchive } from './lib/ask.mjs?v=b127905e
   function whyHtml(e, s, max = 3) {
     const why = whyTags(e, s);
     if (!why) return null;
-    return `Because you ${esc(why.verb)}: ${why.labels.slice(0, max).map(whyTagButton).join(', ')}`;
+    return `${esc(why.lead)}: ${why.labels.slice(0, max).map(whyTagButton).join(', ')}`;
   }
 
   function whyLine(e, s) {
     const why = whyTags(e, s);
     if (!why) return null;
-    return `Because you ${why.verb}: ${why.labels.slice(0, 3).join(', ')}`;
+    return `${why.lead}: ${why.labels.slice(0, 3).join(', ')}`;
   }
 
   // What can honestly be said about a book to someone the app knows nothing
@@ -617,10 +609,11 @@ import { webEnabled, wake, askClaude, inArchive } from './lib/ask.mjs?v=b127905e
   function sourceLine(e) {
     const who = e.reviewCount > 0
       ? `Reviewed by ${e.sources[0] || 'the press'}`
-      : fromAuthor(e) ? 'The author’s own account of it'
+      : fromAuthor(e) ? 'Described by the author'
       : `Listed by ${e.book.publisher || 'its publisher'}`;
-    const when = e.book.bookYear ? `, ${e.book.bookYear}` : '';
-    return `${who}${when}.`;
+    // The year is the book's own. Run on after the source it read as the
+    // review's: "Reviewed by PW, 2027", in December 2026.
+    return `${who}.${e.book.bookYear ? ` Published ${e.book.bookYear}.` : ''}`;
   }
 
   // The one mention a row should point at: the newest thing that is actually a
@@ -645,12 +638,12 @@ import { webEnabled, wake, askClaude, inArchive } from './lib/ask.mjs?v=b127905e
     const m = citedMention(e);
     if (!m) return '';
     const review = readFrom(e) === 'reviews';
-    const lead = review ? 'Reviewed in' : fromAuthor(e) ? 'The author’s own account, at' : 'Listed by';
+    const lead = review ? 'Reviewed in' : fromAuthor(e) ? 'Described by the author at' : 'Listed by';
     const others = review && e.reviewCount > 1 ? e.reviewCount - 1 : 0;
     return `<a class="row-source" href="${esc(safeUrl(m.reviewUrl))}" target="_blank" rel="noopener noreferrer"
       data-action="review" data-id="${esc(e.id)}" data-source="${esc(m.source.id)}"
-      aria-label="${esc(`${lead} ${m.source.name}. Opens the ${review ? 'review' : 'source'} in a new tab.`)}">
-      <span>${lead} <b>${esc(m.source.name)}</b>${others ? `, and ${others} more` : ''}</span>
+      aria-label="${esc(`${lead} ${paper(m.source.name)}. Opens the ${review ? 'review' : 'source'} in a new tab.`)}">
+      <span>${lead} <b>${esc(paper(m.source.name))}</b>${others ? `, and ${others} more` : ''}</span>
       <span class="row-source-go" aria-hidden="true">↗</span>
     </a>`;
   }
@@ -670,38 +663,35 @@ import { webEnabled, wake, askClaude, inArchive } from './lib/ask.mjs?v=b127905e
       e.book.pages ? `${e.book.pages} pages` : null,
     ].filter(Boolean).join(' · ');
     const nobody = e.reviewCount > 0
-      ? 'The reviews of it are indexed here without a summary.'
-      : 'Nobody has described it yet — not a critic, and not the author.';
+      ? 'No summary yet. Open it to find the review.'
+      : 'No description yet.';
     return facts ? `${facts}. ${nobody}` : nobody;
   }
 
   function matchLine(e, s) {
     if (!isScored(e)) {
       return scoreStatus(e) === 'reviewed-unscored'
-        ? 'Described, but the evidence was too thin for a reliable number.'
-        : 'A catalogue listing and nothing more. Nobody has described it yet.';
+        ? 'Too little has been written about it to give a fair score.'
+        : 'No description yet, so no score.';
     }
-    if (!readTheReview(e)) return `Ranked on its length and its publisher; ${e.reviewCount > 0 ? 'the review' : 'the description'} said nothing the profile could read.`;
+    if (!readTheReview(e)) return 'Scored on its length and publisher only.';
     const why = whyLine(e, s);
     if (why) return why;
     const fired = firedDims(e);
-    if (!fired.length) return 'Scored on the little the review gave, so treat the number lightly.';
-    // Nothing the reader has said bears on this book. Naming what it was read on
-    // is the most that can honestly be claimed.
-    return `Read on ${fired.slice(0, 2).map((d) => lower(d.name)).join(' and ')}, none of which you have ruled on.`;
+    if (!fired.length) return 'Scored on very little, so treat it as a rough guess.';
+    // Nothing the reader has said bears on this book. Naming what it was scored
+    // on is the most that can honestly be claimed.
+    return `Scored on ${listOf(fired.slice(0, 2).map((d) => dimName(d).toLowerCase()))}.`;
   }
 
   // The dossier's fuller version of the same argument.
   function caseFor(e, s) {
     if (!isScored(e)) return matchLine(e, s);
-    if (!readTheReview(e)) return `There is no case yet. ${e.reviewCount > 0 ? 'The review' : 'The description'} said nothing the profile could read.`;
+    if (!readTheReview(e)) return matchLine(e, s);
     const why = whyTags(e, s);
-    if (why) return `Because you ${why.verb}: ${why.labels.slice(0, 4).join(', ')}`;
-    const fired = firedDims(e);
-    const names = fired.slice(0, 3).map((d) => lower(d.name));
-    if (!names.length) return 'Too little of this review spoke to the profile for a confident argument.';
-    const list = names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}` : names[0];
-    return `Read on ${list}, none of which you have ruled on.`;
+    if (why) return `${why.lead}: ${why.labels.slice(0, 4).join(', ')}`;
+    const names = firedDims(e).slice(0, 3).map((d) => dimName(d).toLowerCase());
+    return names.length ? `Scored on ${listOf(names)}.` : matchLine(e, s);
   }
 
   // Two texts are the same text for this purpose when they differ only by the
@@ -874,14 +864,14 @@ import { webEnabled, wake, askClaude, inArchive } from './lib/ask.mjs?v=b127905e
   function saveBtn(e, { block = false, label = 'Save' } = {}) {
     const on = isSaved(e);
     return `<button class="btn js-save${block ? ' btn-block' : ''}" data-action="save" data-id="${esc(e.id)}"
-      aria-pressed="${on}" aria-label="${on ? 'Remove from your shelf' : 'Save to your shelf'}">
+      aria-pressed="${on}" aria-label="${on ? 'Remove from Saved' : 'Save this book'}">
       ${ico('bookmark')}<span>${on ? 'Saved' : label}</span></button>`;
   }
 
   function bookmarkBtn(e) {
     const on = isSaved(e);
     return `<button class="card-bookmark" data-action="save" data-id="${esc(e.id)}"
-      aria-pressed="${on}" aria-label="${on ? 'Remove from your shelf' : 'Save to your shelf'}">${ico('bookmark')}</button>`;
+      aria-pressed="${on}" aria-label="${on ? 'Remove from Saved' : 'Save this book'}">${ico('bookmark')}</button>`;
   }
 
   // A pass on the card, because the front page was the one place a book could be
@@ -898,7 +888,7 @@ import { webEnabled, wake, askClaude, inArchive } from './lib/ask.mjs?v=b127905e
     const on = passed(e);
     return `<button class="card-bookmark card-pass" data-action="pass" data-id="${esc(e.id)}"
       aria-pressed="${on}"
-      aria-label="${on ? `Passed on ${esc(e.book.title)}. Put it back in the feed` : `Pass on ${esc(e.book.title)} and stop showing it`}"
+      aria-label="${on ? `Show ${esc(e.book.title)} again` : `Not for me: stop recommending ${esc(e.book.title)}`}"
       >${ico(on ? 'undo' : 'close')}</button>`;
   }
 
@@ -909,7 +899,7 @@ import { webEnabled, wake, askClaude, inArchive } from './lib/ask.mjs?v=b127905e
     if (!hasProfile()) return '';
     const status = scoreStatus(e);
     if (status === 'scored') return `<span class="card-score">${shownScore(e, s).toFixed(1)}</span>`;
-    return `<span class="card-score" data-state="none">${status === 'reviewed-unscored' ? 'No score' : 'Not described'}</span>`;
+    return `<span class="card-score" data-state="none">${status === 'reviewed-unscored' ? 'No score' : 'No description'}</span>`;
   }
 
   function card(row, i) {
@@ -922,13 +912,13 @@ import { webEnabled, wake, askClaude, inArchive } from './lib/ask.mjs?v=b127905e
     // data-action stays, for the same click-anywhere delegation feed rows use.
     return `<article class="card" data-family="${i % 4}" data-id="${esc(e.id)}" data-action="open">
       <button class="card-cover" data-action="open" data-id="${esc(e.id)}"
-        aria-label="Open the dossier for ${esc(e.book.title)}">
+        aria-label="See details for ${esc(e.book.title)}">
         ${jacket(e, 'card')}
         ${scoreBadge(e, s)}
-        <span class="card-peek" aria-hidden="true">${ico('arrow')}View dossier</span>
+        <span class="card-peek" aria-hidden="true">${ico('arrow')}See details</span>
       </button>
       <div class="card-body">
-        <p class="card-source">${esc(status === 'awaiting-review' && !e.sources.length ? (e.book.publisher || 'Catalogue listing') : e.sources.join(' · '))}</p>
+        <p class="card-source">${esc(status === 'awaiting-review' && !e.sources.length ? (e.book.publisher || 'Publisher’s listing') : e.sources.join(' · '))}</p>
         <button class="card-title" data-action="open" data-id="${esc(e.id)}">${esc(e.book.title)}</button>
         ${e.book.author ? `<p class="card-author">${esc(e.book.author)}</p>` : ''}
         <p class="card-blurb">${esc(describeBook(e, 150))}</p>
@@ -960,11 +950,14 @@ import { webEnabled, wake, askClaude, inArchive } from './lib/ask.mjs?v=b127905e
 
     const meta = [
       src ? null : e.sources.join(' · '),
-      e.reviewCount > 0 ? `reviewed ${fmtDate(e.lastReviewed)}`
-        : fromAuthor(e) ? `author’s account, ${fmtDate(e.lastReviewed)}`
+      // 841 of the books have no date on their review, and "reviewed undated" is
+      // not a fact worth a reader's time.
+      !reviewTime(e) ? null
+        : e.reviewCount > 0 ? `reviewed ${fmtDate(e.lastReviewed)}`
+        : fromAuthor(e) ? `described ${fmtDate(e.lastReviewed)}`
         : `listed ${fmtDate(e.lastReviewed)}`,
-      b.editionDate || b.bookYear || null,
-      b.pages ? `${b.pages} pp.` : null,
+      b.editionDate || b.bookYear ? `published ${b.editionDate || b.bookYear}` : null,
+      b.pages ? `${b.pages} pages` : null,
       // The one caveat with nowhere else to live: a scored book whose evidence
       // was thin. Everything else that used to sit up in row-score as a second
       // or third badge beside the number was saying something already said
@@ -972,7 +965,7 @@ import { webEnabled, wake, askClaude, inArchive } from './lib/ask.mjs?v=b127905e
       // same line already says with a date, and "evidence too thin"/"not yet
       // described" repeat row-note's full sentence below - so those were cut
       // rather than moved. This one has no other home.
-      scored && hasProfile() && !readTheReview(e) ? 'length and press only' : null,
+      scored && hasProfile() && !readTheReview(e) ? 'rough score' : null,
     ].filter(Boolean).join(' · ');
 
     // Always at least one: tagsFor leads with the fiction/nonfiction label, which
@@ -1004,10 +997,10 @@ import { webEnabled, wake, askClaude, inArchive } from './lib/ask.mjs?v=b127905e
     // labelled way in, matching the card's cover-and-title pair below.
     return `<li><article class="feed-row" data-family="${i % 4}" data-id="${esc(e.id)}" data-action="open">
       <button class="row-cover" data-action="open" data-id="${esc(e.id)}"
-        aria-label="Open the dossier for ${esc(b.title)}">${jacket(e, 'row')}</button>
+        aria-label="See details for ${esc(b.title)}">${jacket(e, 'row')}</button>
       <div class="row-score">
         ${!hasProfile()
-          ? `<span class="row-num" data-state="none">Not scored yet</span>`
+          ? ''
           : scored
           ? `<span class="row-num">${shownScore(e, s).toFixed(1)}<small>/ 10</small></span>`
           : `<span class="row-num" data-state="none">No score</span>`}
@@ -1021,19 +1014,18 @@ import { webEnabled, wake, askClaude, inArchive } from './lib/ask.mjs?v=b127905e
         <p class="row-meta">${esc(meta)}</p>
         <p class="row-blurb">${esc(describeBook(e, 190))}</p>
         ${!scored && hasProfile() ? `<p class="row-note">${esc(status === 'reviewed-unscored'
-          ? 'Something has been written about this book, but it did not supply enough dependable evidence across the eight dimensions for a number to mean anything.'
-          : 'Known from a catalogue listing alone.')}</p>` : ''}
+          ? 'Too little has been written about it to give a fair score.'
+          : 'No description yet, so no score.')}</p>` : ''}
         ${note ? `<p class="row-match">${ico('search')}<span>${esc(note)}</span></p>` : ''}
         ${tags.length ? `<div class="tags">${tags.map((t) => `<button class="tag" data-action="tag" data-tag="${esc(t.label)}" data-kind="${esc(t.kind)}"
           ${hit?.has(t.label) ? 'data-hit="true" ' : ''}aria-label="${hit?.has(t.label) ? `${esc(t.label)}, which your search asked for. ` : ''}Show other books tagged ${esc(t.label)}">${esc(t.label)}</button>`).join('')}</div>` : ''}
         <button class="row-why" data-action="open" data-id="${esc(e.id)}">${ico('sparkles')}${
-          !hasProfile() ? 'What this book is'
-          : scored ? `Why it’s a ${shownScore(e, s).toFixed(1)}` : 'Why there’s no score'}${ico('arrow')}</button>
+          hasProfile() && scored ? `Why it scored ${shownScore(e, s).toFixed(1)}` : 'See details'}${ico('arrow')}</button>
       </div>
       <div class="row-actions">
         ${saveBtn(e, { block: true })}
         <button class="btn btn-quiet" data-action="pass" data-id="${esc(e.id)}"
-          aria-pressed="${passed(e)}">${passed(e) ? 'Passed' : 'Pass'}</button>
+          aria-pressed="${passed(e)}">${passed(e) ? 'Show again' : 'Not for me'}</button>
       </div>
     </article></li>`;
   }
@@ -1046,15 +1038,13 @@ import { webEnabled, wake, askClaude, inArchive } from './lib/ask.mjs?v=b127905e
     return `
       ${viewHead({ eyebrow, title, lede })}
       <section class="panel blank-slate" aria-labelledby="bs-h">
-        <p class="eyebrow">Not built yet</p>
-        <h2 id="bs-h">Once you have answered, this page holds:</h2>
+        <h2 id="bs-h">Tell us what you like, and you’ll see:</h2>
         <ul class="blank-list">${becomes.map((b) => `<li>${b}</li>`).join('')}</ul>
         <div class="blank-acts">
-          <button class="btn btn-solid" data-action="go" data-view="start">Build your taste profile ${ico('arrow')}</button>
+          <button class="btn btn-solid" data-action="go" data-view="start">Set up your taste ${ico('arrow')}</button>
           <button class="btn" data-auth><span>Sign in</span></button>
         </div>
-        <p class="privacy blank-note">Two minutes, and it stays in this browser unless you sign in. ${
-          FEED.books.length} books are already here to browse under All books — those are a record of what the press reviewed, not an opinion about you.</p>
+        <p class="privacy blank-note">It takes about two minutes. You don’t need an account.</p>
       </section>`;
   }
 
@@ -1066,7 +1056,7 @@ import { webEnabled, wake, askClaude, inArchive } from './lib/ask.mjs?v=b127905e
   function viewHead({ eyebrow, title, lede, aside = '', action = '', fullLede = false } = {}) {
     return `<header class="view-head">
       <div class="view-head-main">
-        <p class="eyebrow">${esc(eyebrow)}</p>
+        ${eyebrow ? `<p class="eyebrow">${esc(eyebrow)}</p>` : ''}
         <h1>${esc(title)}</h1>
         ${lede ? (fullLede
           ? `<p class="view-lede view-lede-full">${lede}</p>`
@@ -1106,14 +1096,14 @@ import { webEnabled, wake, askClaude, inArchive } from './lib/ask.mjs?v=b127905e
     const elsewhere = Math.max(0, inArchive - shownHere);
     return `<div class="tag-banner" role="status">
       <div class="tag-banner-main">
-        <p class="eyebrow">Following a tag</p>
+        <p class="eyebrow">Showing books tagged</p>
         <h2>${esc(state.tag)}</h2>
         <p class="tag-banner-count">${shownHere} ${shownHere === 1 ? 'book' : 'books'} here${
-          state.view !== 'all' && elsewhere ? ` · ${elsewhere} more in the archive the profile scores lower` : ''}</p>
+          state.view !== 'all' && elsewhere ? ` · ${elsewhere} more in All books` : ''}</p>
       </div>
       <div class="tag-banner-acts">
         ${state.view !== 'all'
-          ? `<button class="btn" data-action="tag-all">See every book tagged this ${ico('arrow')}</button>`
+          ? `<button class="btn" data-action="tag-all">See all ${ico('arrow')}</button>`
           : ''}
         <button class="btn btn-quiet" data-action="clear-tag">Clear</button>
       </div>
@@ -1129,10 +1119,9 @@ import { webEnabled, wake, askClaude, inArchive } from './lib/ask.mjs?v=b127905e
     if (hasProfile()) return '';
     return `<div class="unranked" role="status">
       <div>
-        <p class="eyebrow">Newest first</p>
-        <p class="unranked-text">These are in the order the press reviewed them. Nothing here is ranked for you and no book carries a score, because a score in this app measures fit with a particular reader and there is not one yet.</p>
+        <p class="unranked-text">These are newest first. Tell us what you like, and every book gets a score for how well it matches you.</p>
       </div>
-      <button class="btn btn-solid" data-action="go" data-view="start">Build your taste profile ${ico('arrow')}</button>
+      <button class="btn btn-solid" data-action="go" data-view="start">Set up your taste ${ico('arrow')}</button>
     </div>`;
   }
 
@@ -1142,12 +1131,12 @@ import { webEnabled, wake, askClaude, inArchive } from './lib/ask.mjs?v=b127905e
   // ones; it passes showSort false, because its order is the edit it is making.
   function toolbar({ scopes, scope, showRecommended = true, showSort = true, showQuery = true }) {
     const effective = (!hasProfile() && state.sort === 'fit') ? 'latest' : state.sort;
-    const sortLabel = SORTS.find((x) => x.id === effective)?.label || 'Newest reviews';
+    const sortLabel = SORTS.find((x) => x.id === effective)?.label || 'Newest';
     return `<div class="toolbar" data-toolbar data-nosort="${!showSort}" data-noquery="${!showQuery}">
       ${showQuery ? `<div class="search">
         ${ico('sliders')}
-        <label class="sr-only" for="q">Filter this list by title, author, publisher or critic</label>
-        <input type="search" id="q" value="${esc(state.q)}" placeholder="Filter by title, author, critic…" autocomplete="off">
+        <label class="sr-only" for="q">Filter this list by title, author, publisher, or critic</label>
+        <input type="search" id="q" value="${esc(state.q)}" placeholder="Title, author, or critic" autocomplete="off">
       </div>` : ''}
       <div class="tool-pair">
         ${showSort ? `<button class="tool-btn" data-action="menu" data-menu="sort" aria-haspopup="true" aria-expanded="${state.openMenu === 'sort'}">
@@ -1171,7 +1160,7 @@ import { webEnabled, wake, askClaude, inArchive } from './lib/ask.mjs?v=b127905e
 
   function sortMenu() {
     return `<div class="menu-pop" role="menu" data-pop>
-      <span class="label">Order</span>
+      <span class="label">Sort by</span>
       ${SORTS.filter((o) => o.id !== 'fit' || hasProfile()).map((o) => `<button class="menu-opt" role="menuitemradio"
         aria-checked="${state.sort === o.id || (!hasProfile() && state.sort === 'fit' && o.id === 'latest')}"
         data-action="sort" data-value="${o.id}">${ico('check')}<span>${esc(o.label)}</span></button>`).join('')}
@@ -1182,7 +1171,7 @@ import { webEnabled, wake, askClaude, inArchive } from './lib/ask.mjs?v=b127905e
     return `<div class="menu-pop" role="menu" data-pop>
       <div class="menu-pop-group">
         ${showRecommended && hasProfile() ? `<button class="menu-opt" role="menuitemcheckbox" aria-checked="${state.recommendedOnly}"
-          data-action="toggle" data-value="recommendedOnly">${ico('check')}<span>Recommended only (${threshold()}+)</span></button>` : ''}
+          data-action="toggle" data-value="recommendedOnly">${ico('check')}<span>Recommended only</span></button>` : ''}
         <button class="menu-opt" role="menuitemcheckbox" aria-checked="${state.shortOnly}"
           data-action="toggle" data-value="shortOnly">${ico('check')}<span>Under 300 pages</span></button>
       </div>
@@ -1192,10 +1181,9 @@ import { webEnabled, wake, askClaude, inArchive } from './lib/ask.mjs?v=b127905e
           data-action="kind" data-value="${o.id}">${ico('check')}<span>${esc(o.label)}</span></button>`).join('')}
       </div>
       ${scopes ? `<div class="menu-pop-group">
-        <span class="label">Which books</span>
+        <span class="label">Scores</span>
         ${scopes.map((o) => `<button class="menu-opt" role="menuitemradio" aria-checked="${scope === o.id}"
           data-action="scope" data-value="${o.id}">${ico('check')}<span>${esc(o.label)}</span></button>`).join('')}
-        <p class="menu-pop-note">Score ranges apply only to scored books. Missing scores are never treated as zero.</p>
       </div>` : ''}
     </div>`;
   }
@@ -1294,22 +1282,14 @@ import { webEnabled, wake, askClaude, inArchive } from './lib/ask.mjs?v=b127905e
   function reserveSection(shownIds) {
     const pick = reserveBook(shownIds);
     if (!pick) return '';
-    const names = pick.tags.slice(0, 2).map((t) => t.label);
-    const rest = pick.tags.length - names.length;
-    const which = names.length === 1
-      ? `tagged ${names[0]}`
-      : `tagged ${names[0]} or ${names[1]}`;
-    const others = rest > 0 ? `, or ${rest} other${rest === 1 ? '' : 's'} this one carries` : '';
     return `
       <section class="reserve" aria-labelledby="res-h">
         <div class="section-head">
           <div>
-            <p class="eyebrow">Held back on purpose</p>
-            <h2 id="res-h">One it cannot place</h2>
+            <h2 id="res-h">Something different</h2>
           </div>
-          <span class="label">Save or pass either way</span>
         </div>
-        <p class="reserve-note">You have never saved or passed a book ${esc(which)}${esc(others)}, so nothing above was chosen with them in mind. A verdict here is worth more than one on a book the model has already made up its mind about.</p>
+        <p class="reserve-note">You haven’t rated a book like this before. Save it or choose Not for me, and your recommendations get better.</p>
         <ul class="rows">${feedRow({ e: pick.entry, s: scoreOf(pick.entry) }, 0)}</ul>
       </section>`;
   }
@@ -1375,24 +1355,18 @@ import { webEnabled, wake, askClaude, inArchive } from './lib/ask.mjs?v=b127905e
   // halves of the list are different kinds of evidence, so they get the same
   // treatment as every other break on this page — an eyebrow, a heading of their
   // own, and a line saying what the group is.
-  function freshHead(kind, n, withLink) {
+  function freshHead(kind, withLink) {
     const review = kind === 'reviews';
-    const eyebrow = review
-      ? (sinceLabel() === 'today' ? 'Filed today by the critics' : `Reviewed ${sinceLabel()}`)
-      : 'No critic yet';
     const heading = review
-      ? (hasProfile() ? 'New reviews, ranked for you' : 'New reviews')
-      : 'Described by their authors';
-    const note = review
-      ? `${n === 1 ? 'One book' : `${n} books`} the press has just reviewed. Every one links straight out to the review it came from.`
-      : 'Nobody has reviewed these. What is known comes from the author on their own book, which says what it is about and cannot say whether it is any good.';
+      ? (hasProfile() ? 'New reviews, best matches first' : 'New reviews')
+      : 'Not reviewed yet';
+    const note = review ? '' : 'What we know so far comes from the author or the publisher.';
     return `<div class="section-head">
       <div>
-        <p class="eyebrow">${esc(eyebrow)}</p>
         <h2 id="fresh-h${review ? '' : '-a'}">${esc(heading)}</h2>
-        <p class="section-note">${esc(note)}</p>
+        ${note ? `<p class="section-note">${esc(note)}</p>` : ''}
       </div>
-      ${withLink ? `<button class="section-head-link" data-action="go" data-view="feed">See the full feed ${ico('arrow')}</button>` : ''}
+      ${withLink ? `<button class="section-head-link" data-action="go" data-view="feed">See all reviews ${ico('arrow')}</button>` : ''}
     </div>`;
   }
 
@@ -1414,7 +1388,7 @@ import { webEnabled, wake, askClaude, inArchive } from './lib/ask.mjs?v=b127905e
     if (!pick) return '';
     const { e, s } = pick;
     return `<div class="weekpick" data-action="open" data-id="${esc(e.id)}" role="button" tabindex="0"
-      aria-label="Pick of the week: ${esc(e.book.title)}. Open the dossier.">
+      aria-label="Pick of the week: ${esc(e.book.title)}. See details.">
       <span class="weekpick-cover">${jacket(e, 'row')}</span>
       <span class="weekpick-body">
         <span class="weekpick-eyebrow">${hasProfile() ? 'Your pick of the week' : 'Pick of the week'}</span>
@@ -1431,13 +1405,13 @@ import { webEnabled, wake, askClaude, inArchive } from './lib/ask.mjs?v=b127905e
   // list in front of them by name.
   function homeAsk() {
     return `<form class="asksearch homeask" id="homeask" role="search">
-      <label class="sr-only" for="hq">Ask for a book in your own words</label>
+      <label class="sr-only" for="hq">Describe a book you want to read</label>
       <div class="asksearch-field">
         ${ico('search')}
         <input type="search" id="hq" autocomplete="off" spellcheck="false" enterkeyhint="search"
-          placeholder="Ask for a book in your words">
+          placeholder="Describe a book you want">
       </div>
-      <p class="asksearch-note">Searches the whole archive by what critics said, not just this page.</p>
+      <p class="asksearch-note">Try “a funny novel about work” or “like <em>Trust</em>”.</p>
     </form>`;
   }
 
@@ -1464,16 +1438,16 @@ import { webEnabled, wake, askClaude, inArchive } from './lib/ask.mjs?v=b127905e
     if (!ranked.length && (filtered || hasProfile())) {
       return `${viewHead({ eyebrow: dateline(), title: greeting(),
         lede: filtered
-          ? 'Nothing on today’s shelf answers the filters now set.'
-          : 'Nothing in the current build clears the profile. The archive is still browseable under All books.',
+          ? 'No new books match your filters.'
+          : 'You’re all caught up.',
         fullLede: true })}
         <div class="homeask-row">${homeAsk()}${toolbar({ scopes: null, scope: null, showRecommended: false, showSort: false, showQuery: false })}</div>
-        <div class="panel panel-empty"><h2>${filtered ? 'Nothing matches' : 'No edit today'}</h2>
+        <div class="panel panel-empty"><h2>${filtered ? 'No matches here' : 'Nothing left to recommend today'}</h2>
         <p>${filtered
-          ? `The edit is a few dozen books, so a filter empties it long before it empties the archive. All ${esc(String(stats.total))} are still under All books.`
-          : 'Every scored book has been ruled on, or the build found nothing inside the window.'}</p>
+          ? `Clear the filters, or look through all ${esc(count(stats.total))} books in All books.`
+          : 'New reviews arrive every day. Until then, there’s plenty in All books.'}</p>
         <button class="btn btn-solid" data-action="${filtered ? 'clear' : 'go'}" data-view="all">${
-          filtered ? 'Clear the filters' : `Open the archive ${ico('arrow')}`}</button></div>`;
+          filtered ? 'Clear filters' : `Browse all books ${ico('arrow')}`}</button></div>`;
     }
 
     const week = pickOfWeek();
@@ -1482,7 +1456,6 @@ import { webEnabled, wake, askClaude, inArchive } from './lib/ask.mjs?v=b127905e
     // Skipped under an active filter: a filter can empty sinceRows on its own,
     // which says nothing about whether new material actually arrived.
     if (!filtered) commitFreshness(sinceRows.length > 0);
-    const leans = leanCounts(ranked);
     // Everything else the profile likes, minus what is already on the page.
     const shown = new Set([week?.e.id, ...fresh.slice(0, 12).map((r) => r.e.id)].filter(Boolean));
     const picks = ranked.filter((r) => !shown.has(r.e.id)).slice(0, 4);
@@ -1501,8 +1474,8 @@ import { webEnabled, wake, askClaude, inArchive } from './lib/ask.mjs?v=b127905e
         eyebrow: dateline(),
         title: greeting(),
         lede: hasProfile()
-          ? `${esc(String(fresh.length))} book${fresh.length === 1 ? '' : 's'} the press wrote about ${esc(sinceLabel())}, ordered by your taste.`
-          : `What the press wrote about ${esc(sinceLabel())}, newest first. Answer three questions and this page orders itself by what you like instead.`,
+          ? `${fresh.length > 1 ? `Your best matches from ${esc(count(fresh.length))} books written about ${esc(sinceLabel())}.` : 'Picked to match your taste.'}`
+          : `The newest book reviews, gathered in one place.`,
         fullLede: true,
       })}
 
@@ -1511,96 +1484,37 @@ import { webEnabled, wake, askClaude, inArchive } from './lib/ask.mjs?v=b127905e
 
       ${fresh.length
         ? `${freshCritics.length ? `<section aria-labelledby="fresh-h">
-            ${freshHead('reviews', freshCritics.length, true)}
+            ${freshHead('reviews', true)}
             <ul class="rows">${freshCritics.map(feedRow).join('')}</ul>
           </section>` : ''}
           ${freshAuthors.length ? `<section aria-labelledby="fresh-h-a">
-            ${freshHead('author', freshAuthors.length, !freshCritics.length)}
+            ${freshHead('author', !freshCritics.length)}
             <ul class="rows">${freshAuthors.map((r, i) => feedRow(r, i + freshCritics.length)).join('')}</ul>
           </section>` : ''}`
         : `<section class="panel panel-empty" aria-labelledby="fresh-h">
-            <h2 id="fresh-h">Nothing new since you were here</h2>
-            <p>The desks file about seventeen reviews a day into this feed, so there is usually something by tomorrow morning. The whole archive is under All books in the meantime.</p>
-            <button class="btn btn-solid" data-action="go" data-view="all">Open the archive ${ico('arrow')}</button>
+            <h2 id="fresh-h">Nothing new since your last visit</h2>
+            <p>New reviews arrive most days. Until then, there’s plenty in All books.</p>
+            <button class="btn btn-solid" data-action="go" data-view="all">Browse all books ${ico('arrow')}</button>
           </section>`}
 
-      ${hasProfile() ? '' : `<div class="unranked" role="status">
+      ${hasProfile() || remindShown() || remindHidden() ? '' : `<div class="unranked" role="status">
         <div>
-          <p class="eyebrow">Not chosen for you yet</p>
-          <p class="unranked-text">These are the newest reviews, in the order they were filed. Answer three questions and the same list reorders around what you read for.</p>
+          <p class="unranked-text">These are newest first. Tell us what you like, and the best matches move to the top.</p>
         </div>
-        <button class="btn btn-solid" data-action="go" data-view="start">Build your taste profile ${ico('arrow')}</button>
+        <button class="btn btn-solid" data-action="go" data-view="start">Set up your taste ${ico('arrow')}</button>
       </div>`}
-
-      <section class="lean" aria-label="What today’s selection leans toward">
-        <div class="lean-copy">
-          <p class="eyebrow">${hasProfile() ? 'Today’s selection leans' : 'This week’s reviews lean'}</p>
-          <p>Toward ${esc(leanPhrase(leans, ranked))}.</p>
-        </div>
-        <div class="lean-counts">
-          ${leans.map((t) => `<span class="lean-count">${esc(t.label)}<b>${t.n}</b></span>`).join('')}
-        </div>
-      </section>
 
       <section aria-labelledby="sel-h">
         <div class="section-head">
           <div>
-            <p class="eyebrow">${hasProfile() ? 'A considered shelf' : 'More from the archive'}</p>
-            <h2 id="sel-h">${hasProfile() ? 'Selected for you' : 'Also on the shelf'}</h2>
+            <h2 id="sel-h">${hasProfile() ? 'More for you' : 'More new books'}</h2>
           </div>
-          <button class="section-head-link" data-action="go" data-view="feed">See the full feed ${ico('arrow')}</button>
+          <button class="section-head-link" data-action="go" data-view="feed">See all reviews ${ico('arrow')}</button>
         </div>
         ${shelf(picks)}
       </section>
 
       ${reserveSection([week?.e.id, ...fresh.slice(0, 12).map((r) => r.e.id), ...picks.map((r) => r.e.id)].filter(Boolean))}`;
-  }
-
-  // What the shortlist leans toward and away from. Both halves are counted rather
-  // than asserted: the tags that recur most across today's edit, against the
-  // penalty the profile fired most often on the books it pushed down.
-  function leanPhrase(leans, ranked) {
-    if (!leans.length) return 'nothing in particular yet';
-    const toward = leans.slice(0, 2).map((t) => t.label.toLowerCase()).join(' and ');
-    const fires = new Map();
-    for (const { e } of ranked.slice(-120)) {
-      for (const f of e.score?.filters || []) fires.set(f.id, (fires.get(f.id) || 0) + 1);
-    }
-    const top = [...fires.entries()].sort((a, b) => b[1] - a[1])[0];
-    const label = top && (FEED.hardFilters || []).find((f) => f.id === top[0])?.label;
-    return label ? `${toward}, away from ${lower(label)}` : toward;
-  }
-
-  function spotlight({ e, s }) {
-    const b = e.book;
-    return `<article class="spotlight">
-      <div class="spotlight-body">
-        <div class="spotlight-kicker">
-          <span class="diamond" aria-hidden="true">◆</span>
-          <span>
-            <b>${hasProfile() ? 'Your best pick' : 'From the archive'}</b>
-            <span class="label">${hasProfile() ? 'Highest fit in today’s edit' : 'Drawn at random until you have a profile'}</span>
-          </span>
-        </div>
-        <h2>${esc(b.title)}</h2>
-        ${b.author ? `<p class="spotlight-author">${esc(b.author)}</p>` : ''}
-        ${blurbOf(e, 240) ? `<p class="spotlight-blurb">${esc(blurbOf(e, 240))}</p>` : ''}
-        <p class="spotlight-fit">${ico('sparkles')}<span>${
-          hasProfile() ? (whyHtml(e, s, 4) || esc(caseFor(e, s))) : esc(sourceLine(e))}</span></p>
-        <div class="spotlight-actions">
-          <button class="btn btn-solid" data-action="open" data-id="${esc(e.id)}">Open the dossier ${ico('arrow')}</button>
-          ${saveBtn(e, { label: 'Save for later' })}
-          <button class="btn btn-quiet" data-action="pass" data-id="${esc(e.id)}">Not for me</button>
-        </div>
-      </div>
-      <div class="spotlight-cover">
-        <button class="jacket-btn" data-action="open" data-id="${esc(e.id)}" aria-label="Open the dossier for ${esc(b.title)}">
-          ${jacket(e, 'spotlight')}
-        </button>
-        ${hasProfile() ? `<span class="spotlight-score"><b>${shownScore(e, s).toFixed(1)}</b><span>Your fit</span></span>` : ''}
-        <span class="folio">CR / 001</span>
-      </div>
-    </article>`;
   }
 
   // ------------------------------------------------------------ Review feed
@@ -1627,23 +1541,22 @@ import { webEnabled, wake, askClaude, inArchive } from './lib/ask.mjs?v=b127905e
 
     return `
       ${viewHead({
-        eyebrow: hasProfile() ? 'Ranked for you' : 'Newest first',
-        title: 'Review feed',
+        title: 'Reviews',
         lede: hasProfile()
-          ? `Every book the press has written about, best fit first. Save one or pass on it and the order moves.`
-          : `Every book the press has written about since ${esc(stats.reachesBack || 'the archive opened')}, newest first.`,
-        aside: `${rows.length} books`,
+          ? 'Every reviewed book, scored for how well it matches your taste.'
+          : 'Every reviewed book, newest first.',
+        aside: `${count(rows.length)} books`,
       })}
 
-      ${toolbar({ scopes: SCOPES, scope: state.scope })}
+      ${toolbar({ scopes: hasProfile() ? SCOPES : null, scope: state.scope })}
       ${unrankedNote()}
       ${tagBanner(rows.length)}
 
       ${rows.length
         ? `<ul class="rows">${shown.map(feedRow).join('')}</ul>${moreBtn(shown.length, rows.length, 'more-rows')}`
-        : `<div class="panel panel-empty"><h2>Nothing matches</h2>
-           <p>No reviewed book answers that search under the filters now set.</p>
-           <button class="btn btn-solid" data-action="clear">Clear the filters</button></div>`}`;
+        : `<div class="panel panel-empty"><h2>No matches</h2>
+           <p>No reviewed book fits those filters.</p>
+           <button class="btn btn-solid" data-action="clear">Clear filters</button></div>`}`;
   }
 
   // ------------------------------------------------------------ Search
@@ -1743,10 +1656,10 @@ import { webEnabled, wake, askClaude, inArchive } from './lib/ask.mjs?v=b127905e
   }
 
   const ASK_LINES = {
-    'signed-out': 'Only the archive is searched when you’re signed out. If this is your app, sign in and search again.',
-    'no-token': 'Your sign-in couldn’t be confirmed. Search again, or sign out and back in.',
-    'not-owner': 'This account can only search the archive.',
-    'day-cap': 'You’ve reached today’s limit for searches beyond the archive. It resets at midnight, Central time.',
+    'signed-out': 'These come from the archive only. If this is your app, sign in to search beyond it.',
+    'no-token': 'We couldn’t confirm your sign-in. Search again, or sign out and back in.',
+    'not-owner': 'These come from the archive only.',
+    'day-cap': 'These come from the archive only. You’ve used today’s wider searches, and they reset at midnight, Central time.',
   };
   // The one line above the list that says whether more is coming.
   function askStatus(q) {
@@ -1754,8 +1667,8 @@ import { webEnabled, wake, askClaude, inArchive } from './lib/ask.mjs?v=b127905e
     if (!a) return '';
     const status = a.status === 'done' ? a.more?.status || 'loading' : a.status;
     const line = ASK_LINES[status] || {
-      loading: a.books.length ? 'Looking for more books.' : 'Choosing books by your taste.',
-      failed: 'Part of the search didn’t finish. Search again to retry.',
+      loading: a.books.length ? 'Looking for more books…' : 'Finding books you’d like…',
+      failed: 'The search didn’t finish. Search again to retry.',
       done: '',
     }[status];
     return `<div role="status">${line ? `<p class="asksearch-mode" data-state="${status}">${status === 'loading' ? ico('search') : ''}<span>${line}</span></p>` : ''}</div>`;
@@ -1777,17 +1690,17 @@ import { webEnabled, wake, askClaude, inArchive } from './lib/ask.mjs?v=b127905e
   }
 
   function claudeRow({ book, known }, i) {
-    if (known) return feedRow({ e: known, s: scoreOf(known), archived: true, note: [book.why, book.caution && `Against it: ${book.caution}`].filter(Boolean).join(' ') }, i);
+    if (known) return feedRow({ e: known, s: scoreOf(known), archived: true, note: [book.why, book.caution && `One caution: ${book.caution}`].filter(Boolean).join(' ') }, i);
     const meta = [book.year, book.kind, book.translator && `translated by ${book.translator}`].filter(Boolean).join(' · ');
     const shops = RETAILERS.map((r) => ({ r, link: linkFor(r.id, book) })).filter((x) => x.link);
     return `<li><article class="webpick" data-family="${i % 4}">
       <h3 class="row-title">${esc(book.title)}<span class="row-author">${esc(book.author)}</span></h3>
       <p class="row-meta">${esc(meta)}</p>
       <p class="webpick-why">${esc(book.why)}</p>
-      ${book.caution ? `<p class="webpick-caution"><b>Against it:</b> ${esc(book.caution)}</p>` : ''}
+      ${book.caution ? `<p class="webpick-caution"><b>One caution:</b> ${esc(book.caution)}</p>` : ''}
       <p class="webpick-links">
         ${/^https?:\/\//.test(book.source?.url || '')
-          ? `<a href="${esc(book.source.url)}" target="_blank" rel="noopener noreferrer">Read about it at ${esc(book.source.name)}</a>` : ''}
+          ? `<a href="${esc(book.source.url)}" target="_blank" rel="noopener noreferrer">Read more at ${esc(book.source.name)}</a>` : ''}
         ${shops.map(({ r, link }) => `<a href="${esc(link.url)}" target="_blank" rel="noopener noreferrer">${esc(r.name)}</a>`).join('')}
       </p>
     </article></li>`;
@@ -1810,11 +1723,8 @@ import { webEnabled, wake, askClaude, inArchive } from './lib/ask.mjs?v=b127905e
 
     return `
       ${viewHead({
-        eyebrow: 'Ask in your own words',
         title: 'Search',
-        lede: hasProfile()
-          ? `Describe the book you want. Where two books answer equally well, your profile decides the order.`
-          : `Describe the book you want. This reads ${esc(String(FEED.books.length))} books the press has written about${webEnabled() ? '' : ', and nothing outside them'}.`,
+        lede: 'Describe the book you want in your own words.',
         aside: found ? `${total} match${total === 1 ? '' : 'es'}` : '',
       })}
 
@@ -1824,19 +1734,18 @@ import { webEnabled, wake, askClaude, inArchive } from './lib/ask.mjs?v=b127905e
           ${state.searching ? `<span class="asksearch-spin" role="status" aria-label="Searching"></span>` : ico('search')}
           <input type="search" id="sq" value="${esc(state.sq)}" autocomplete="off" spellcheck="false"
             enterkeyhint="search" aria-busy="${state.searching}"
-            placeholder="a contemporary Great American Novel">
+            placeholder="A family saga in translation">
           ${state.sq ? `<button type="button" class="asksearch-clear" data-action="clear-search" aria-label="Clear the search">${ico('close')}</button>` : ''}
         </div>
-        <p class="asksearch-note">Plain sentences work. So do lengths, years, “in translation”, and “like <em>Trust</em>”.</p>
+        <p class="asksearch-note">Name a subject, a mood, a length, or a book you loved.</p>
       </form>
 
       ${asked ? askStatus(q) : ''}
 
       ${!q ? `<div class="asksearch-eg">
-        <p class="eyebrow">Try one of these</p>
+        <p class="eyebrow">Try one</p>
         <div class="asksearch-chips">${SEARCH_EXAMPLES.map((x) =>
           `<button class="chip" data-action="example" data-q="${esc(x)}">${esc(x)}</button>`).join('')}</div>
-        <p class="asksearch-limit">Every match comes from what a critic or a publisher wrote about the book. Ask for a family saga in translation and it finds one; ask for something that feels like early Denis Johnson and it is guessing.</p>
       </div>` : picks.length || waiting ? '' : readback(found)}
 
       ${q ? (picks.length || rows.length
@@ -1846,9 +1755,9 @@ import { webEnabled, wake, askClaude, inArchive } from './lib/ask.mjs?v=b127905e
             ? moreBtn(rows.length, matches.length, 'more-search')
             : ''}`
         : waiting ? ''
-        : `<div class="panel panel-empty"><h2>Nothing in the archive answers that</h2>
-           <p>No book here matched on a band, on the text, or on length. Try the subject on its own, or name a book you want something like.</p>
-           <button class="btn btn-solid" data-action="clear-search">Start again</button></div>`) : ''}`;
+        : `<div class="panel panel-empty"><h2>No books found</h2>
+           <p>Try fewer words, or name a book you’d like something similar to.</p>
+           <button class="btn btn-solid" data-action="clear-search">New search</button></div>`) : ''}`;
   }
 
   // Running a search without freezing the field being typed into.
@@ -1946,19 +1855,17 @@ import { webEnabled, wake, askClaude, inArchive } from './lib/ask.mjs?v=b127905e
     const q = found.query;
     const bits = [];
     if (found.reference) {
-      bits.push(`<span class="rb-item" data-kind="ref">nearest to <b>${esc(found.reference.book?.title || '')}</b></span>`);
+      bits.push(`<span class="rb-item" data-kind="ref">similar to <b>${esc(found.reference.book?.title || '')}</b></span>`);
     }
     for (const t of q.tags) bits.push(`<span class="rb-item" data-kind="tag">${esc(t.label)}</span>`);
     for (const f of q.echo) bits.push(`<span class="rb-item" data-kind="facet">${esc(f)}</span>`);
     for (const t of q.typed || []) bits.push(`<span class="rb-item" data-kind="word">“${esc(t)}”</span>`);
     if (!bits.length) {
-      return `<div class="readback" data-state="empty"><p class="eyebrow">What this read</p>
-        <p>Nothing in that query named a subject, a shape or a length this archive records, so it went looking in the review text alone.</p></div>`;
+      return '';
     }
     return `<div class="readback">
-      <p class="eyebrow">What this read</p>
+      <p class="eyebrow">Searched for</p>
       <div class="rb-items">${bits.join('')}</div>
-      ${found.reference ? '' : `<p class="readback-note">Bands come from what critics said about each book. Words come from the review and the publisher’s description.</p>`}
     </div>`;
   }
 
@@ -1989,23 +1896,22 @@ import { webEnabled, wake, askClaude, inArchive } from './lib/ask.mjs?v=b127905e
     // filter is in the Filters menu, where the other three live.
     return `
       ${viewHead({
-        eyebrow: 'Nothing left out',
-        title: 'The whole shelf.',
+        title: 'All books',
         lede: hasProfile()
-          ? `${esc(String(stats.total))} books, yours to sort. The one page that shows what your profile scores badly as well as what it likes.`
-          : `${esc(String(stats.total))} books, newest first. Everything the press has written about, whether or not anyone has scored it.`,
-        aside: `${shown.length} of ${rows.length}`,
+          ? 'The full archive, including books that don’t match your taste.'
+          : 'The full archive, newest first.',
+        aside: `${count(rows.length)} book${rows.length === 1 ? '' : 's'}`,
       })}
 
-      ${toolbar({ scopes: ALL_SCOPES, scope: state.allScope, showRecommended: false })}
+      ${toolbar({ scopes: hasProfile() ? ALL_SCOPES : null, scope: state.allScope, showRecommended: false })}
       ${unrankedNote()}
       ${tagBanner(rows.length)}
 
       ${rows.length
         ? `${shelf(shown)}${moreBtn(shown.length, rows.length, 'more-cards')}`
-        : `<div class="panel panel-empty"><h2>Nothing matches</h2>
-           <p>No book in the archive answers that search under the filters now set.</p>
-           <button class="btn btn-solid" data-action="clear">Clear the filters</button></div>`}`;
+        : `<div class="panel panel-empty"><h2>No matches</h2>
+           <p>No book fits those filters.</p>
+           <button class="btn btn-solid" data-action="clear">Clear filters</button></div>`}`;
   }
 
   // ------------------------------------------------------------ Saved
@@ -2017,19 +1923,18 @@ import { webEnabled, wake, askClaude, inArchive } from './lib/ask.mjs?v=b127905e
 
     return `
       ${viewHead({
-        eyebrow: 'Your shelf',
-        title: rows.length ? 'Your shelf, so far.' : 'A shelf with room to grow.',
-        lede: 'Save a book anywhere in the app and it gathers here, with everywhere you can buy a copy.',
-        aside: rows.length ? `${rows.length} saved${missing > 0 ? ` · ${missing} not in this build` : ''}` : '',
+        title: 'Saved',
+        lede: rows.length ? 'Open a book to find a copy.' : '',
+        aside: rows.length ? `${count(rows.length)} book${rows.length === 1 ? '' : 's'}${missing > 0 ? ` · ${missing} no longer listed` : ''}` : '',
       })}
       ${rows.length
         ? shelf(rows)
         : `<div class="panel panel-empty">
             ${ico('bookmark')}
             <h2>Nothing saved yet</h2>
-            <p>One tap keeps a book without interrupting your browse.</p>
+            <p>Tap Save on any book to keep it here.</p>
             <button class="btn btn-solid" data-action="go" data-view="foryou">${
-              hasProfile() ? `Browse your recommendations` : `Browse the archive`} ${ico('arrow')}</button>
+              hasProfile() ? 'See your recommendations' : 'See new books'} ${ico('arrow')}</button>
           </div>`}`;
   }
 
@@ -2050,20 +1955,19 @@ import { webEnabled, wake, askClaude, inArchive } from './lib/ask.mjs?v=b127905e
     return `<section class="panel answers" aria-labelledby="answers-h">
       <div class="section-head">
         <div>
-          <p class="eyebrow">In your own words</p>
-          <h2 id="answers-h">${chips.length ? 'What you told it you like' : 'You have not said what you like yet'}</h2>
+          <h2 id="answers-h">What you like</h2>
         </div>
-        <button class="btn" data-action="go" data-view="start">${chips.length ? 'Add or change' : 'Answer three questions'} ${ico('arrow')}</button>
+        <button class="btn" data-action="go" data-view="start">${chips.length ? 'Edit' : 'Set up your taste'} ${ico('arrow')}</button>
       </div>
       ${chips.length
-        ? `<p class="answers-note">Every weight on the Profile screen was calculated from these. Remove one and the scores move.</p>
+        ? `<p class="answers-note">Your scores start from these. Tap one to remove it.</p>
            <div class="tags answers-tags">${chips.map(({ key, which }) => `
              <button class="tag" data-state="${which}" data-action="unpick" data-key="${esc(key)}"
                aria-label="Remove ${esc(label(key))} from what you ${which === 'liked' ? 'like' : 'avoid'}">
-               ${which === 'disliked' ? '<span aria-hidden="true">✕ </span>' : ''}${esc(label(key))}
+               ${which === 'disliked' ? '<span>Not </span>' : ''}${esc(label(key))}
                <span class="tag-x" aria-hidden="true">×</span>
              </button>`).join('')}</div>`
-        : `<p class="answers-note">The feed is ranked by one reader's profile until you do. It takes about two minutes.</p>`}
+        : `<p class="answers-note">Tell us what you like, and your scores get closer to your taste.</p>`}
     </section>`;
   }
 
@@ -2074,13 +1978,12 @@ import { webEnabled, wake, askClaude, inArchive } from './lib/ask.mjs?v=b127905e
   function viewTaste() {
     if (!hasProfile()) {
       return blankSlate({
-        eyebrow: 'Learning from your choices',
-        title: 'Your taste, made legible.',
-        lede: 'What this screen reads is your own answers and your own saves. With neither, there is nothing to show and nothing worth inventing.',
+        title: 'Your taste',
+        lede: 'Every score in the app comes from here.',
         becomes: [
-          'The words you picked to describe what you like, each one removable.',
-          'Which dimensions your feed is actually weighing, and by how much.',
-          'How far your saves have moved the ranking, and which single preference is narrowing your list the most.',
+          'A score on every book for how well it matches you.',
+          'What you said you like, and an easy way to change it.',
+          'How the books you save shape what you see next.',
         ],
       });
     }
@@ -2095,16 +1998,15 @@ import { webEnabled, wake, askClaude, inArchive } from './lib/ask.mjs?v=b127905e
     const needAny = Math.max(0, MIN_JUDGMENTS - judgedN);
     const learning = Boolean(taste?.ready);
     const dims = FEED.dimensions
-      .map((d) => ({ name: d.name, weight: weightOf(d) }))
+      .map((d) => ({ name: dimName(d), weight: weightOf(d) }))
       .sort((a, b) => b.weight - a.weight)
       .slice(0, 5);
     const max = dims[0]?.weight || 1;
 
     return `
       ${viewHead({
-        eyebrow: 'Learning from your choices',
-        title: 'Your taste, made legible.',
-        lede: 'The profile is the foundation. Your saves can gently refine it—never silently rewrite it.',
+        title: 'Your taste',
+        lede: 'Every score in the app comes from here.',
       })}
 
       <div class="dash">
@@ -2113,28 +2015,23 @@ import { webEnabled, wake, askClaude, inArchive } from './lib/ask.mjs?v=b127905e
             <span class="calibrate-dial">${learning ? judgedN : Math.min(judgedN, MIN_JUDGMENTS)}<small>${
               learning ? '' : `/ ${MIN_JUDGMENTS}`}</small></span>
             <div>
-              <p class="eyebrow">Calibration</p>
               <h2>${!learning
-                ? `${needAny} more verdict${needAny === 1 ? '' : 's'} to begin learning.`
-                : need
-                  ? 'Learning from what you pass on.'
-                  : 'Your saves and passes are tuning the feed.'}</h2>
+                ? `Rate ${needAny} more book${needAny === 1 ? '' : 's'}`
+                : 'Learning from your choices'}</h2>
               <p>${!learning
-                ? 'A save or a pass both count. Refusing a book says as much about your taste as keeping one.'
+                ? 'Save a book or choose Not for me. Both help us learn your taste.'
                 : need
-                  ? `${esc(String(passedN))} passes have told it which tags to mark down. ${need} more save${need === 1 ? '' : 's'} and it can also say what a book you would keep looks like.`
-                  : `Together they can move a score by no more than ${(MAX_ADJUSTMENT / 10).toFixed(1)} points. Rules and penalties remain entirely yours.`}</p>
-              <button class="btn btn-solid" data-action="go" data-view="foryou">${learning ? 'Keep reading the edit' : 'Start ruling on books'}</button>
+                  ? `Books you turn down now lower the scores of similar ones. Save ${need} more, and your saves will raise scores too.`
+                  : `The books you save or turn down can move a score by up to ${(MAX_ADJUSTMENT / 10).toFixed(1)} points.`}</p>
+              <button class="btn btn-solid" data-action="go" data-view="foryou">Rate more books ${ico('arrow')}</button>
             </div>
           </div>
         </div>
         <div class="dash-side">
           <div class="dash-signal-head">
             <div>
-              <p class="eyebrow">Profile signal</p>
-              <h2>What currently matters</h2>
+              <h2>What matters most to you</h2>
             </div>
-            <span class="label">v${esc(String(FEED.profileRevision))}</span>
           </div>
           <div class="bars">
             ${dims.map((d) => `<div class="bar-row">
@@ -2152,30 +2049,27 @@ import { webEnabled, wake, askClaude, inArchive } from './lib/ask.mjs?v=b127905e
         const w = starvingDimension();
         if (!w) return '';
         return `<section class="panel" aria-labelledby="starve-h">
-          <p class="eyebrow">What is narrowing your list</p>
-          <h2 id="starve-h" style="font-family:var(--font-display);font-weight:400;font-size:25px;color:var(--porcelain);margin:10px 0 0">
-            ${esc(w.name)} is doing the most excluding.</h2>
+          <h2 id="starve-h" style="font-family:var(--font-display);font-weight:400;font-size:25px;color:var(--porcelain);margin:0">
+            ${esc(w.name)} shapes your list the most</h2>
           <p style="margin:12px 0 0;font-size:14px;line-height:1.55;color:var(--graphite);max-width:56ch">
-            It carries ${w.weight} of your 100 points. Set it to zero and ${w.fresh} books that cannot reach your top twenty today would enter it.
-            That is not a fault — it is what a strong preference does — but it is the one worth knowing about.</p>
-          <button class="btn" data-action="go" data-view="profile" style="margin-top:16px">Open the weights ${ico('arrow')}</button>
+            If it didn’t count, ${w.fresh} different books would make your top 20.</p>
+          <button class="btn" data-action="go" data-view="profile" style="margin-top:16px">Change what counts ${ico('arrow')}</button>
         </section>`;
       })()}
 
       <section aria-labelledby="how-h">
         <div class="section-head">
           <div>
-            <p class="eyebrow">Plain English, always</p>
-            <h2 id="how-h">How a recommendation moves</h2>
+            <h2 id="how-h">How scores work</h2>
           </div>
         </div>
         <div class="steps">
-          <div class="step"><span class="step-n">01</span><h3>The review is read</h3>
-            <p>Shared tags describe the book’s form, subject, tone, scale, and provenance.</p></div>
-          <div class="step"><span class="step-n">02</span><h3>Your weights decide</h3>
-            <p>Your profile determines what each signal is worth, with explicit rules and penalties.</p></div>
-          <div class="step"><span class="step-n">03</span><h3>Your saves nudge</h3>
-            <p>Saved books make small transparent adjustments—not hidden replacements.</p></div>
+          <div class="step"><span class="step-n">1</span><h3>We read the reviews</h3>
+            <p>Each book is tagged by subject, mood, writing style, and more.</p></div>
+          <div class="step"><span class="step-n">2</span><h3>We compare them to your taste</h3>
+            <p>The closer the match, the higher the score out of 10.</p></div>
+          <div class="step"><span class="step-n">3</span><h3>We learn as you go</h3>
+            <p>Saving a book or choosing Not for me adjusts your scores.</p></div>
         </div>
       </section>`;
   }
@@ -2188,16 +2082,26 @@ import { webEnabled, wake, askClaude, inArchive } from './lib/ask.mjs?v=b127905e
   // the build's rule ids. Each maps onto a rule or hard filter that already
   // exists in the feed, so switching one off changes a real score.
   const GUARDRAILS = [
-    { group: 'rules', key: 'twist_override', copy: 'Resolve formal-device scores downward when the review reveals a twist.' },
-    { group: 'rules', key: 'trap4_land_scale', copy: 'Require institutional or multi-decade stakes for land and labor themes.' },
-    { group: 'rules', key: 'd6_sprawl_without_ambition', copy: 'Penalize long books when the review shows no multi-strand structure.' },
+    { group: 'rules', key: 'twist_override', copy: 'Stories built around a twist', also: 'twist' },
+    { group: 'rules', key: 'trap4_land_scale', copy: 'Small-scale stories about land and labor' },
+    { group: 'rules', key: 'd6_sprawl_without_ambition', copy: 'Long books with a single storyline' },
   ];
 
-  const guardrailOn = (g) => overrides[g.group]?.[g.key] !== false;
+  // Two parts of the scorer mark a twist down. A reader has one opinion about
+  // twists, so one switch (`also`) sets both.
+  const guardrailOn = (g) => overrides[g.group]?.[g.key] !== false
+    || Boolean(g.also && overrides.adjustments?.[g.also] !== false);
 
   // The hard filters, minus the one the guardrails above already name. Listing
   // nonfiction twice would give a reader two switches for one fact.
-  const penalties = () => (FEED.hardFilters || []).filter((f) => f.id !== 'nonfiction');
+  const penalties = () => (FEED.hardFilters || []).filter((f) => f.id !== 'nonfiction' && !GUARDRAILS.some((g) => g.also === f.id));
+  // The profile's own labels are notes to itself. These are the reader's.
+  const PENALTY_NAMES = {
+    satire: 'Satire',
+    pynchon: 'Books in the style of Thomas Pynchon',
+    sealed_present: 'Stories set today with no link to the past',
+    bookclub: 'Books marketed to book clubs',
+  };
   const penaltyOn = (f) => overrides.adjustments?.[f.id] !== false;
 
   function draft() {
@@ -2205,10 +2109,6 @@ import { webEnabled, wake, askClaude, inArchive } from './lib/ask.mjs?v=b127905e
       state.draftWeights = Object.fromEntries(FEED.dimensions.map((d) => [d.id, weightOf(d)]));
     }
     return state.draftWeights;
-  }
-
-  function draftTotal() {
-    return Object.values(draft()).reduce((n, v) => n + v, 0);
   }
 
   // What each band a review can land in is worth, out of ten.
@@ -2223,20 +2123,34 @@ import { webEnabled, wake, askClaude, inArchive } from './lib/ask.mjs?v=b127905e
   // them and a screen that opens as eighty-four number fields is a spreadsheet. A
   // band the reader has moved says what it was worth before, and nothing else on
   // the row is coloured.
+  // The words a review can earn that the setup questions never offer.
+  const BAND_NAMES = {
+    'D1:alt_archive': 'Alternate histories and invented documents', 'D1:aftermath': 'The aftermath of an event',
+    'D1:texture_only': 'A period setting, lightly used', 'D2:art_under_state': 'Artists under political pressure',
+    'D2:finance': 'Money and finance', 'D2:youth': 'Childhood and growing up', 'D2:sport': 'Sports',
+    'D3:graphic': 'Comics and graphic novels', 'D3:reference': 'Reference books and handbooks',
+    'D4:functional': 'Clean, simple prose', 'D4:flat': 'Prose reviewers call flat',
+    'D5:cold': 'Cold and detached', 'D5:surreal': 'Surreal and dreamlike', 'D5:ironic': 'Ironic and wry',
+    'D6:long_ambit': '400 to 500 pages, ambitious', 'D6:short_formal': 'Under 300 pages, experimental',
+    'D6:mid_conv': '300 to 400 pages', 'D7:literary': 'Literary imprints of big publishers',
+    'D7:trade': 'Big general publishers', 'D8:single_voice': 'One narrator throughout',
+  };
+  const bandName = (dim, b) => CHIP_LABELS.get(`${dim}:${b.id}`) || BAND_NAMES[`${dim}:${b.id}`] || b.label;
+
   function bandEditor(d) {
     const bands = d.bands || [];
     if (!bands.length) return '';
     const moved = bands.filter((b) => overrides.bands?.[bandKey(d.id, b.id)] != null).length;
     return `<details class="bands">
-      <summary>What each band is worth${moved ? ` · ${moved} changed` : ''}</summary>
+      <summary>Fine-tune ${esc(dimName(d).toLowerCase())}${moved ? ` · ${moved} changed` : ''}</summary>
       ${bands.map((b) => {
         const cur = overrides.bands?.[bandKey(d.id, b.id)] ?? b.score;
         const id = `b-${cssId(d.id)}-${cssId(b.id)}`;
         return `<div class="band-row">
-          <label for="${id}">${esc(b.label)}${b.descriptiveOnly ? '<span class="band-note">Describes the book; the profile does not rank it.</span>' : ''}</label>
+          <label for="${id}">${esc(bandName(d.id, b))}${b.descriptiveOnly ? '<span class="band-note">For information only</span>' : ''}</label>
           <input type="number" id="${id}" min="0" max="10" step="1" value="${cur}"
             data-band-dim="${esc(d.id)}" data-band-id="${esc(b.id)}"
-            aria-label="What ${esc(b.label)} is worth, out of ten">
+            aria-label="${esc(bandName(d.id, b))}: how much you like it, out of 10">
           <span class="band-was">${cur !== b.score ? `was ${b.score}` : ''}</span>
         </div>`;
       }).join('')}
@@ -2253,24 +2167,23 @@ import { webEnabled, wake, askClaude, inArchive } from './lib/ask.mjs?v=b127905e
     const stop = push.blocker();
     const on = !stop && push.state() === 'on' && roundupOn;
     const body = {
-      'needs-install': 'Add Constant Reader to your Home Screen first — the Share button, then <b>Add to Home Screen</b>. Open it from there and this becomes a button.',
-      unsupported: 'This browser cannot do notifications. Everything else works as it always did.',
-      denied: 'Notifications are switched off for this app in your browser or system settings, so this cannot ask again from here.',
+      'needs-install': 'To get notifications, tap Share, then <b>Add to Home Screen</b>, and open the app from there.',
+      unsupported: 'This browser doesn’t support notifications.',
+      denied: 'Notifications are blocked. You can allow them in your browser or phone settings.',
     }[stop];
     return `<div class="roundup" data-state="${on ? 'on' : 'off'}">
-      <h3>Roundup</h3>
+      <h3>Notifications</h3>
       ${body
         ? `<p class="privacy">${body}</p>`
         : !signedInNow()
-          ? '<p class="privacy">Sign in first. The roundup is sent to your devices, so it needs an account to know which ones are yours.</p>'
+          ? '<p class="privacy">Sign in to get a notification when there are new books for you.</p>'
           : `<p class="privacy">${on
-              ? `On. A notification ${
-                  roundupFrequency === 'every' ? 'Monday, Wednesday and Saturday morning' : 'Monday morning'
-                }, only when something new clears your threshold.`
-              : 'A notification naming what is new for you, on whichever schedule below you pick. Nothing else is ever sent.'}</p>
+              ? `On. New books arrive ${
+                  roundupFrequency === 'every' ? 'Monday, Wednesday, and Saturday mornings' : 'Monday mornings'}.`
+              : 'Get a notification when there are new books for you.'}</p>
              <div class="roundup-freq" role="radiogroup" aria-label="How often">
                <button class="tag" role="radio" aria-checked="${roundupFrequency !== 'every'}" data-action="roundup-freq" data-value="weekly">Weekly</button>
-               <button class="tag" role="radio" aria-checked="${roundupFrequency === 'every'}" data-action="roundup-freq" data-value="every">Every refresh</button>
+               <button class="tag" role="radio" aria-checked="${roundupFrequency === 'every'}" data-action="roundup-freq" data-value="every">Three times a week</button>
              </div>
              <button class="btn ${on ? 'btn-ghost' : 'btn-solid'}" data-action="roundup">${on ? 'Turn off' : 'Turn on notifications'}</button>`}
     </div>`;
@@ -2287,8 +2200,8 @@ import { webEnabled, wake, askClaude, inArchive } from './lib/ask.mjs?v=b127905e
 
   async function toggleRoundup() {
     if (!user) {
-      needAuth('Sign in to get the roundup.',
-        'It is sent to your devices, so it needs an account to know which ones are yours.');
+      needAuth('Sign in to get notifications',
+        'Your account tells the app which devices to notify.');
       return;
     }
     try {
@@ -2297,14 +2210,14 @@ import { webEnabled, wake, askClaude, inArchive } from './lib/ask.mjs?v=b127905e
         if (gone) await sync.forgetDevice(user.uid, await push.deviceId(gone.endpoint));
         roundupOn = false;
         render();
-        toast('Roundup off.');
+        toast('Notifications are off.');
         return;
       }
       const sub = await push.enable();
       await sync.saveDevice(user.uid, await push.deviceId(sub.endpoint), sub, roundupFrequency);
       roundupOn = true;
       render();
-      toast(roundupFrequency === 'every' ? 'Roundup on. The next one is whenever the feed next rebuilds.' : 'Roundup on. The next one is Monday.');
+      toast(roundupFrequency === 'every' ? 'Notifications are on, three times a week.' : 'Notifications are on. The next one is Monday.');
     } catch (err) {
       roundupOn = false;
       render();
@@ -2324,7 +2237,7 @@ import { webEnabled, wake, askClaude, inArchive } from './lib/ask.mjs?v=b127905e
       const sub = await push.current();
       if (sub) await sync.setDeviceFrequency(user.uid, await push.deviceId(sub.endpoint), value);
     } catch (err) {
-      toast('Could not save that on the server, so it may revert next visit.', { error: true });
+      toast('That didn’t save. Try again in a moment.', { error: true });
     }
   }
 
@@ -2332,77 +2245,67 @@ import { webEnabled, wake, askClaude, inArchive } from './lib/ask.mjs?v=b127905e
   // reader nothing about what to do next.
   function explainPush(err) {
     const code = err?.code || '';
-    if (code === 'push/denied') return 'Your browser refused notifications for this app. It can be changed in its settings, not from here.';
-    if (code === 'push/default') return 'Notifications were not allowed, so nothing was turned on.';
-    if (code === 'push/needs-install') return 'Add the app to your Home Screen first, then open it from there.';
-    if (code === 'push/unsupported') return 'This browser cannot do notifications.';
-    if (code === 'permission-denied') return 'The server refused to record this device. Nothing else changed.';
-    return 'Could not turn the roundup on. Nothing else changed.';
+    if (code === 'push/denied') return 'Notifications are blocked. You can allow them in your browser or phone settings.';
+    if (code === 'push/default') return 'Notifications weren’t allowed, so they’re still off.';
+    if (code === 'push/needs-install') return 'Add the app to your Home Screen, then open it from there.';
+    if (code === 'push/unsupported') return 'This browser doesn’t support notifications.';
+    if (code === 'permission-denied') return 'Notifications couldn’t be turned on for this device.';
+    return 'Notifications couldn’t be turned on. Try again in a moment.';
   }
 
   function viewProfile() {
     if (!hasProfile()) {
       return blankSlate({
-        eyebrow: 'The numbers behind your feed',
-        title: 'Set the terms of your own taste.',
-        lede: 'The weights on this screen decide every score in the app. Until you answer three questions they are a starting set, and nothing in the app is scored against them.',
+        title: 'Settings',
+        lede: 'Adjust how books are scored for you.',
         becomes: [
-          'Eight weighted dimensions totalling a hundred points, all of them yours to move.',
-          'The words used to describe a book, and what each one is worth to you.',
-          'Guardrails and vetoes: rules that take points off, or take a book out.',
+          'Sliders for what matters most to you in a book.',
+          'Kinds of books to score lower.',
+          'Things you never want to see.',
         ],
       });
     }
     const w = draft();
-    const total = draftTotal();
-    const ok = total === 100;
-    const tags = leanCounts(edit(), 3);
 
     return `
       ${viewHead({
-        eyebrow: 'The numbers behind your feed',
-        title: 'Set the terms of your own taste.',
-        lede: 'The words used to describe a book are shared. What those words are worth is entirely yours.',
-        action: `<button class="btn btn-solid" data-action="save-profile" ${ok ? '' : 'disabled'}
-          aria-describedby="weights-total">Save changes ${ico('check')}</button>`,
+        title: 'Settings',
+        lede: 'Adjust how books are scored for you.',
       })}
 
       <div class="profile-grid">
         <div class="weights">
           <div class="weights-head">
             <div>
-              <p class="eyebrow">Weighted dimensions</p>
-              <h2>What a book is worth</h2>
+              <h2>What matters to you</h2>
+              <p class="view-lede" style="margin:8px 0 0">Slide right for more, left for less.</p>
             </div>
-            <span class="weights-total" id="weights-total" data-over="${!ok}" role="status">
-              ${total} / 100 points ${ok ? 'total' : '— must total 100'}</span>
           </div>
           ${FEED.dimensions.map((d) => `<div class="weight-row">
-            <label class="weight-label" for="w-${esc(d.id)}">${esc(d.name)}<b>${w[d.id]}</b></label>
+            <label class="weight-label" for="w-${esc(d.id)}">${esc(dimName(d))}<b>${w[d.id]}</b></label>
             <input type="range" id="w-${esc(d.id)}" min="0" max="40" step="1" value="${w[d.id]}"
-              data-weight="${esc(d.id)}" aria-valuetext="${w[d.id]} of 100 points">
+              data-weight="${esc(d.id)}" aria-valuetext="${w[d.id]} points">
             ${bandEditor(d)}
           </div>`).join('')}
+          <button class="btn btn-solid" data-action="save-profile" style="margin-top:18px">Save changes</button>
         </div>
 
         <aside class="summary-rail">
-          <p class="summary-threshold"><b>${threshold().toFixed(1)}</b><span class="label">Recommend threshold</span></p>
-          <hr>
-          <h3>Your profile in one sentence</h3>
-          <p>Historically alive, formally ambitious fiction with controlled prose and a reason to be long.</p>
-          <div class="tags">${tags.map((t) => `<span class="tag" data-kind="${esc(t.kind)}">${esc(t.label)}</span>`).join('')}</div>
-          <hr>
           ${roundupCard()}
         </aside>
 
         <section class="guardrails profile-guardrails" aria-labelledby="guard-h">
           <div class="weights-head">
             <div>
-              <p class="eyebrow">Guardrails</p>
-              <h2 id="guard-h">Rules the profile applies</h2>
+              <h2 id="guard-h">Score these lower</h2>
+              <p class="view-lede" style="margin:8px 0 0">You’ll still see these books. Turn off any you don’t mind.</p>
             </div>
-            <span class="weights-total">${GUARDRAILS.filter(guardrailOn).length} active</span>
           </div>
+          ${penalties().map((f) => `<div class="guardrail-row penalty-row">
+            <span id="p-${esc(f.id)}">${esc(PENALTY_NAMES[f.id] || f.label)}</span>
+            <button class="switch" role="switch" aria-checked="${penaltyOn(f)}"
+              aria-labelledby="p-${esc(f.id)}" data-action="penalty" data-penalty="${esc(f.id)}"></button>
+          </div>`).join('')}
           ${GUARDRAILS.map((g, i) => `<div class="guardrail-row">
             <span id="g-${i}">${esc(g.copy)}</span>
             <button class="switch" role="switch" aria-checked="${guardrailOn(g)}"
@@ -2410,31 +2313,13 @@ import { webEnabled, wake, askClaude, inArchive } from './lib/ask.mjs?v=b127905e
           </div>`).join('')}
         </section>
 
-        <section class="guardrails profile-guardrails" aria-labelledby="pen-h">
-          <div class="weights-head">
-            <div>
-              <p class="eyebrow">What the profile discounts</p>
-              <h2 id="pen-h">Penalties, not exclusions</h2>
-            </div>
-            <span class="weights-total">${penalties().filter(penaltyOn).length} of ${penalties().length} in force</span>
-          </div>
-          <p class="view-lede" style="margin:0 0 6px">A book carrying one of these is still scored and still shown. Switch one off and its points come back.</p>
-          ${penalties().map((f) => `<div class="guardrail-row penalty-row">
-            <span id="p-${esc(f.id)}">${esc(f.label)}<span class="band-note">${f.points} points</span></span>
-            <button class="switch" role="switch" aria-checked="${penaltyOn(f)}"
-              aria-labelledby="p-${esc(f.id)}" data-action="penalty" data-penalty="${esc(f.id)}"></button>
-          </div>`).join('')}
-        </section>
-
         <section class="guardrails profile-guardrails" aria-labelledby="averse-h">
           <div class="weights-head">
             <div>
-              <p class="eyebrow">What closes the book</p>
-              <h2 id="averse-h">Things you won’t read</h2>
+              <h2 id="averse-h">Things you don’t want to read</h2>
+              <p class="view-lede" style="margin:8px 0 0">Choose “Never” to keep a book out of your recommendations. Pick up to ${MAX_AVERSIONS}.</p>
             </div>
-            <span class="weights-total">${Object.keys(overrides.aversions || {}).length} of ${MAX_AVERSIONS}</span>
           </div>
-          <p class="view-lede" style="margin:0 0 6px">Everything above weighs a book’s strengths against its weaknesses. These do not: they come off the score at full force, or take the book out altogether. The list is capped, because a veto list long enough to be comfortable is long enough to empty the shelf.</p>
           ${REFUSALS.map((r) => {
             const cur = overrides.aversions?.[r.key] || 'off';
             return `<div class="guardrail-row averse-row">
@@ -2442,15 +2327,15 @@ import { webEnabled, wake, askClaude, inArchive } from './lib/ask.mjs?v=b127905e
               <span class="averse-picks" role="group" aria-labelledby="av-${esc(cssId(r.key))}">
                 ${['off', 'mild', 'strong', 'never'].map((k) => `<button class="averse-pick"
                   data-action="aversion" data-key="${esc(r.key)}" data-strength="${k}"
-                  aria-pressed="${cur === k}">${k === 'off' ? 'Fine' : k === 'never' ? 'Never' : k}</button>`).join('')}
+                  aria-pressed="${cur === k}">${{ off: 'Fine', mild: 'Less', strong: 'Much less', never: 'Never' }[k]}</button>`).join('')}
               </span>
             </div>`;
           }).join('')}
         </section>
 
         <div class="profile-extras">
-          <p>Your saves and passes are what the next revision of the profile is written from. Export them as JSON to keep or to feed back in.</p>
-          <button class="btn" data-action="export">Export my verdicts</button>
+          <p>Keep a copy of the books you’ve saved and turned down.</p>
+          <button class="btn" data-action="export">Download my books</button>
         </div>
       </div>`;
   }
@@ -2588,56 +2473,53 @@ import { webEnabled, wake, askClaude, inArchive } from './lib/ask.mjs?v=b127905e
 
     return `
       ${viewHead({
-        eyebrow: 'Three questions, about two minutes',
-        title: 'Make these scores yours.',
-        lede: `Every number in this feed is one reader’s taste. Pick <strong>${MIN_PICKS}</strong> or more — at least one of them something that puts you off — and the feed re-ranks against yours instead. You can sharpen it any time afterwards on the Profile screen.`,
+        title: 'What do you like to read?',
+        lede: 'Four quick questions. You can change your answers any time.',
       })}
 
       <div class="start">
         <section class="start-block">
-          <p class="eyebrow">First, and it does the most</p>
-          <h2>What do you read?</h2>
-          <p>The published profile docks nonfiction 45 points out of 100, which is one reader’s exclusion rather than a fact about books. Nothing below repairs that on its own.</p>
+          <p class="eyebrow">1 of 4</p>
+          <h2>Fiction, nonfiction, or both?</h2>
           <div class="start-chips">${READS.map((r) => `<button class="start-chip start-reads" data-action="reads" data-value="${esc(r.id)}"
             aria-pressed="${answers.reads === r.id}">${esc(r.label)}<span class="reads-note">${esc(r.note)}</span></button>`).join('')}</div>
         </section>
 
         <section class="start-block">
-          <p class="eyebrow">Second</p>
-          <h2>What do you read for?</h2>
-          <p>Anything that makes you want to open a book.</p>
+          <p class="eyebrow">2 of 4</p>
+          <h2>What do you love in a book?</h2>
+          <p>Pick at least ${MIN_PICKS - 1}. Skip any section you don’t care about.</p>
           ${chipKey()}
           ${chips('liked')}
         </section>
 
         <section class="start-block">
-          <p class="eyebrow">Third, and it matters as much</p>
-          <h2>What puts you off?</h2>
-          <p>A model with nothing to push against ranks everything alike, so this list is worth as much as the one above it. Anything you picked above is not repeated here.</p>
+          <p class="eyebrow">3 of 4</p>
+          <h2>What do you like less?</h2>
+          <p>Pick at least one. These books will score lower.</p>
           ${chipKey()}
           ${chips('disliked')}
         </section>
 
         <section class="start-block">
-          <p class="eyebrow">And last</p>
-          <h2>Is there anything you simply won’t read?</h2>
-          <p>Different from the list above. A dislike is weighed against everything else a book has going for it; this is the thing that closes the book whatever else is true, so it comes off the score at full force.</p>
+          <p class="eyebrow">4 of 4</p>
+          <h2>Anything you can’t stand?</h2>
+          <p>Optional. These books will score much lower.</p>
           <div class="start-chips">${REFUSALS.map((r) => `<button class="start-chip" data-action="refuse"
             data-key="${esc(r.key)}" aria-pressed="${answers.refused.includes(r.key)}">${esc(r.label)}</button>`).join('')}</div>
           <div class="start-foot" data-ready="${ready.ready}">
             <p>${ready.ready
-              ? `${ico('check')}Ready — ${ready.picks} answers is enough to re-rank the feed`
-              : ready.needPicks
-                ? `${ready.picks} of ${MIN_PICKS}${ready.needDislikes ? ', and one thing that puts you off' : ''}`
-                : 'One more: something that puts you off'}</p>
+              ? `${ico('check')}You’re all set`
+              : ready.needDislikes && ready.needPicks <= 1
+                ? 'Pick one thing you like less (question 3)'
+                : `Pick ${ready.needPicks} more${ready.needDislikes ? ', including one you like less' : ''}`}</p>
             <div class="remind-actions">
-              <button class="start-chip" data-action="satire" aria-pressed="${answers.satire}">I like satire and comic novels</button>
-              <button class="btn btn-solid" data-action="build-profile" ${ready.ready ? '' : 'disabled'}>Build it ${ico('arrow')}</button>
+              <button class="btn btn-solid" data-action="build-profile" ${ready.ready ? '' : 'disabled'}>See my books ${ico('arrow')}</button>
             </div>
           </div>
         </section>
 
-        <p class="privacy">Nothing here leaves this browser, and every part of it stays editable on the Profile screen afterwards.</p>
+        <p class="privacy">Your answers stay on this device unless you sign in.</p>
       </div>`;
   }
 
@@ -2663,24 +2545,28 @@ import { webEnabled, wake, askClaude, inArchive } from './lib/ask.mjs?v=b127905e
     return Object.fromEntries(ids.map((id, i) => [id, floors[i]]));
   }
 
+  // Liking comic books lifts the penalty on satire. It used to be a separate
+  // button beside the one that finishes, asking the same question twice.
+  const tasteAnswers = () => ({ ...answers, satire: answers.satire || answers.liked.includes('D5:comic') });
+
   function applyBuiltProfile() {
     if (!answersReady(answers).ready) return;
-    const built = buildProfile(profileForOverrides(), answers);
+    const built = buildProfile(profileForOverrides(), tasteAnswers());
     overrides = sync.stamp({ ...built, weights: normalizeWeights(built.weights) });
     write(OVERRIDES_KEY, overrides);
     write(ANSWERS_KEY, answers);
     profileVersion++;
     state.draftWeights = null;
     setView('foryou');
-    toast('Your profile is in. The feed is ranked by it now.');
-    announce('Profile built. Every score has been recalculated against your answers.');
+    toast('Done. Your best matches are at the top.');
+    announce('Done. Your best matches are at the top.');
     syncNow();
     // The first moment there is something worth losing. Before the answers there
     // was nothing to keep and the offer was noise; after them it is a browser
     // cache away from gone.
     if (!signedInNow()) {
-      needAuth('Sign in to keep it.',
-        'You have just built a profile that is held in this browser and nowhere else. Clearing your history would take it.');
+      needAuth('Sign in to keep your taste',
+        'It’s saved on this device only. Sign in to keep it safe and use it on your other devices.');
     }
   }
 
@@ -2789,7 +2675,7 @@ import { webEnabled, wake, askClaude, inArchive } from './lib/ask.mjs?v=b127905e
     }).join('') : '';
 
     return `<div data-dossier-id="${esc(e.id)}">
-      <button class="dossier-close" data-action="close-dossier" aria-label="Close the dossier">${ico('close')}</button>
+      <button class="dossier-close" data-action="close-dossier" aria-label="Close">${ico('close')}</button>
 
       <div class="dossier-head">
         ${jacket(e, 'dossier')}
@@ -2797,10 +2683,10 @@ import { webEnabled, wake, askClaude, inArchive } from './lib/ask.mjs?v=b127905e
           <p class="dossier-score">
             ${!hasProfile()
               ? `<span class="dossier-state" data-state="none">${esc(sourceLine(e))}</span>`
-              : `${scored ? `<b>${shownScore(e, s).toFixed(1)}<small>FIT</small></b>` : ''}
+              : `${scored ? `<b>${shownScore(e, s).toFixed(1)}<small>/ 10</small></b>` : ''}
             <span class="dossier-state" data-state="${scored && rec ? 'rec' : 'none'}">${
-              scored ? (rec ? 'Recommended for you' : 'Below your threshold') :
-              status === 'reviewed-unscored' ? 'Described · no score' : 'Not yet described'}</span>`}
+              scored ? (rec ? 'Recommended for you' : 'Not a strong match') :
+              status === 'reviewed-unscored' ? 'No score' : 'No description yet'}</span>`}
             <!-- A third badge here for "Length and press only" or "From the
                  author's account" repeated what the source line a few lines
                  below already says - "The author's own account, at X" - or
@@ -2816,37 +2702,28 @@ import { webEnabled, wake, askClaude, inArchive } from './lib/ask.mjs?v=b127905e
 
       <div class="dossier-actions">
         <button class="btn ${on ? '' : 'btn-solid'}" data-action="save" data-id="${esc(e.id)}" aria-pressed="${on}">
-          ${ico('bookmark')}<span>${on ? 'On your shelf' : 'Save to shelf'}</span></button>
+          ${ico('bookmark')}<span>${on ? 'Saved' : 'Save'}</span></button>
         <button class="btn" data-action="pass" data-id="${esc(e.id)}" aria-pressed="${passed(e)}">${
-          passed(e) ? 'Passed — put it back' : 'Pass for now'}</button>
+          passed(e) ? 'Show again' : 'Not for me'}</button>
       </div>
 
       <section class="dossier-block">
-        <p class="eyebrow">${!hasProfile() ? 'What this book is' : scored ? 'The case for it' : 'What is known'}</p>
-        ${hasProfile() ? `<h3>${whyHtml(e, s, 4) || esc(caseFor(e, s))}</h3>` : ''}
+        <p class="eyebrow">About this book</p>
         ${blurb ? `<p>${esc(blurb)}${blurb.endsWith('…')
-          ? ` <button class="read-more" data-action="read-more" data-id="${esc(e.id)}">Read more</button>` : ''}</p>` : ''}
+          ? ` <button class="read-more" data-action="read-more" data-id="${esc(e.id)}">Read more</button>` : ''}</p>` : `<p>${esc(describeBook(e))}</p>`}
       </section>
 
       ${!hasProfile() ? `<section class="dossier-block">
-        <p class="eyebrow">How this book is described</p>
         ${tags.length ? `<div class="tags">${tags.map((t) => `<button class="tag" data-action="tag" data-tag="${esc(t.label)}" data-kind="${esc(t.kind)}"
           aria-label="Show other books tagged ${esc(t.label)}">${esc(t.label)}</button>`).join('')}</div>` : ''}
-        <p style="margin-top:14px">These words come from what was written about the book. Answer three questions and they become a score: what each one is worth is the part that is yours.</p>
-        <button class="btn btn-solid" style="margin-top:14px" data-action="go" data-view="start">Build your taste profile ${ico('arrow')}</button>
+        <p style="margin-top:14px">Want to know if it’s for you? Tell us what you like, and every book gets a score.</p>
+        <button class="btn btn-solid" style="margin-top:14px" data-action="go" data-view="start">Set up your taste ${ico('arrow')}</button>
       </section>` : `<section class="dossier-block">
-        <p class="eyebrow">${scored ? 'Transparent scoring' : 'Evidence status'}</p>
-        <span class="dossier-head-note">Profile v${esc(String(FEED.profileRevision))}</span>
-        <h3>${scored ? `Why it earned ${shownScore(e, s).toFixed(1)}` : 'Why there is no score'}</h3>
-        <p>${esc(scoreNarrative(e, s))}</p>
-        ${scored ? `<p class="dossier-facts" style="margin-top:14px">${
-          percentileOf(e, s) != null ? `Top ${Math.max(1, 100 - percentileOf(e, s))}% of your archive` : ''
-        } · ${e.score.dimensionsFired} of ${FEED.dimensions.length} dimensions read${
-          e.score.shrunk && Math.abs(e.score.shrinkPull || 0) >= 1
-            ? ` · pulled ${e.score.shrinkPull > 0 ? 'up' : 'down'} ${Math.abs(e.score.shrinkPull / 10).toFixed(1)} toward the field on thin evidence` : ''
-        }</p>` : ''}
+        <p class="eyebrow">${scored ? `Why it scored ${shownScore(e, s).toFixed(1)}` : 'Why there’s no score'}</p>
+        <h3>${scored && whyHtml(e, s, 4) ? whyHtml(e, s, 4) : esc(caseFor(e, s))}</h3>
+        ${scoreNote(e, s) ? `<p>${esc(scoreNote(e, s))}</p>` : ''}
         ${scored && fired.length ? `<div class="bars">${fired.map((d) => `<div class="bar-row">
-          <span class="bar-name">${esc(d.name)}</span>
+          <span class="bar-name">${esc(dimName(d))}</span>
           <span class="bar-track"><span class="bar-fill" style="width:${Math.round(d.score * d.weight / maxc * 100)}%"></span></span>
           <span class="bar-val">${d.score}</span></div>`).join('')}</div>` : ''}
         ${tags.length ? `<div class="tags">${tags.map((t) => `<button class="tag" data-action="tag" data-tag="${esc(t.label)}" data-kind="${esc(t.kind)}"
@@ -2854,13 +2731,13 @@ import { webEnabled, wake, askClaude, inArchive } from './lib/ask.mjs?v=b127905e
       </section>`}
 
       ${cited?.reviewUrl ? `<section class="dossier-block">
-        <p class="eyebrow">${e.reviewCount > 0 ? 'From the review' : fromAuthor(e) ? 'From the author’s account' : 'From the listing'}</p>
+        <p class="eyebrow">${e.reviewCount > 0 ? 'From the review' : fromAuthor(e) ? 'From the author' : 'From the publisher'}</p>
         ${quote ? `<blockquote class="quote">${esc(quote.length > 300 ? `${quote.slice(0, 300).replace(/\s+\S*$/, '')}…` : quote)}
-          <span class="quote-source">${esc(cited.source.name)} · ${esc(fmtDate(cited.reviewDate))}${cited.byline ? ` · ${esc(cited.byline)}` : ''}</span>
+          <span class="quote-source">${esc(paper(cited.source.name))}${Date.parse(cited.reviewDate || '') ? ` · ${esc(fmtDate(cited.reviewDate))}` : ''}${cited.byline ? ` · ${esc(cited.byline)}` : ''}</span>
         </blockquote>`
-        : `<p class="dossier-facts">${esc(cited.source.name)} · ${esc(fmtDate(cited.reviewDate))}${cited.byline ? ` · ${esc(cited.byline)}` : ''}</p>`}
+        : `<p class="dossier-facts">${esc(paper(cited.source.name))}${Date.parse(cited.reviewDate || '') ? ` · ${esc(fmtDate(cited.reviewDate))}` : ''}${cited.byline ? ` · ${esc(cited.byline)}` : ''}</p>`}
         <p><a href="${esc(safeUrl(cited.reviewUrl))}" target="_blank" rel="noopener">${
-          e.reviewCount > 0 ? `Read the ${esc(cited.source.short)} review` : `Open the ${esc(cited.source.short)} source`} ↗</a></p>
+          e.reviewCount > 0 ? `Read the ${esc(cited.source.short)} review` : `See it at ${esc(cited.source.short)}`} ↗</a></p>
       </section>` : ''}
 
       ${buys ? `<section class="dossier-block">
@@ -2875,35 +2752,17 @@ import { webEnabled, wake, askClaude, inArchive } from './lib/ask.mjs?v=b127905e
     isbn10: e.book.isbn10, isbn13: e.book.isbn13, asin: e.book.asin,
   });
 
-  function scoreNarrative(e, s) {
-    const status = scoreStatus(e);
-    if (status === 'reviewed-unscored') {
-      return 'Something has been written about this book, but it did not supply enough dependable evidence across the eight dimensions to support a number. The book stays visible; the ranking stays blank.';
-    }
-    if (status === 'awaiting-review') {
-      return 'This book is known from a catalogue listing alone — nobody has described it, not a critic and not the author. It can be found and saved now, and it will be placed as soon as anyone writes about it.';
-    }
-    // A score with nothing from the review behind it needs saying outright, not
-    // softening: two of the eight dimensions read the catalogue rather than the
-    // prose, and a book where only those fired has been ranked on its length and
-    // its publisher.
-    if (!readTheReview(e)) {
-      const s6 = e.score?.dimensions?.D6, s7 = e.score?.dimensions?.D7;
-      const from = [s6 && !s6.defaulted ? 'its length' : null, s7 && !s7.defaulted ? 'its publisher' : null]
-        .filter(Boolean).join(' and ') || 'catalogue data';
-      const src = e.reviewCount > 0 ? 'the review' : 'the description';
-      return `Nothing in ${src} spoke to the profile. This number is built from ${from} alone, so it is a placeholder for a reading rather than one.`;
-    }
-    const fired = firedDims(e);
-    const names = fired.slice(0, 3).map((d) => lower(d.name));
-    const list = names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}` : names[0] || 'very little';
-    const thin = e.score?.scoredOnPartialEvidence
-      ? ' The evidence is thin, so treat the number as triage rather than a reading.'
-      : '';
-    const tuned = s.tuned && Math.abs(s.delta) >= 0.3
-      ? ` Your saves move it ${s.delta > 0 ? 'up' : 'down'} to ${outOfTen(s.total).toFixed(1)} from the profile’s own ${outOfTen(s.profileBase).toFixed(1)}.`
-      : '';
-    return `Strong signals for ${list}.${thin}${tuned}`;
+  // What the reason and the bars leave out: where the score sits, how far to
+  // trust it, and what the reader's own saves did to it.
+  function scoreNote(e, s) {
+    if (!isScored(e)) return '';
+    const p = percentileOf(e, s);
+    return [
+      p != null && p >= 50 ? `Top ${Math.max(1, 100 - p)}% of all scored books.` : '',
+      readTheReview(e) && e.score?.scoredOnPartialEvidence ? 'The reviews say little about it, so treat this as a rough score.' : '',
+      s.tuned && Math.abs(s.delta) >= 0.5
+        ? `Books you’ve saved and turned down moved it ${s.delta > 0 ? 'up' : 'down'} from ${outOfTen(s.base).toFixed(1)}.` : '',
+    ].filter(Boolean).join(' ');
   }
 
   // ------------------------------------------------------------ saving
@@ -2946,11 +2805,11 @@ import { webEnabled, wake, askClaude, inArchive } from './lib/ask.mjs?v=b127905e
     commit(want ? saved.save(verdicts, id) : saved.unsave(verdicts, id), {
       onOk: () => {
         const msg = want ? `Saved: ${e.book.title}.` : `Removed: ${e.book.title}.`;
-        toast(want ? 'Saved for later.' : 'Removed from your shelf.');
+        toast(want ? 'Saved.' : 'Removed from Saved.');
         announce(msg);
         analytics.track(want ? 'book_saved' : 'book_unsaved', { bookId: id, view: state.view });
       },
-      onFail: () => toast('That could not be written to this browser.', { error: true }),
+      onFail: () => toast('That didn’t save. Your browser may be out of space or in private mode.', { error: true }),
     });
   }
 
@@ -2962,18 +2821,21 @@ import { webEnabled, wake, askClaude, inArchive } from './lib/ask.mjs?v=b127905e
     const was = saved.verdictOf(verdicts, id);
     commit(saved.setVerdict(verdicts, id, 'passed'), {
       onOk: () => {
-        announce(`Passed: ${e.book.title}.`);
-        toast(`Passed on ${e.book.title}.`, {
+        const msg = was === 'passed' ? `${e.book.title} is back in your recommendations.` : `You won’t be recommended ${e.book.title}.`;
+        announce(msg);
+        toast(msg, {
           undo: () => commit(saved.setVerdict(verdicts, id, was)),
         });
       },
-      onFail: () => toast('That could not be written to this browser.', { error: true }),
+      onFail: () => toast('That didn’t save. Your browser may be out of space or in private mode.', { error: true }),
     });
   }
 
   function saveProfile() {
-    if (draftTotal() !== 100) return;
-    const w = draft();
+    // The scorer needs a total of 100. The sliders say what matters relative to
+    // the rest, so the arithmetic is done here rather than asked of the reader.
+    if (!Object.values(draft()).some((v) => v > 0)) { toast('Turn up at least one slider first.', { error: true }); return; }
+    const w = normalizeWeights(draft());
     const next = { ...overrides, weights: { ...overrides.weights } };
     for (const d of FEED.dimensions) {
       if (w[d.id] === d.weight) delete next.weights[d.id];
@@ -2982,9 +2844,10 @@ import { webEnabled, wake, askClaude, inArchive } from './lib/ask.mjs?v=b127905e
     overrides = sync.stamp(next);
     write(OVERRIDES_KEY, overrides);
     profileVersion++;
+    state.draftWeights = null;
     render();
-    toast('Profile saved. The feed re-ranked.');
-    announce('Profile saved. Every score has been recalculated.');
+    toast('Saved. Your scores are updated.');
+    announce('Saved. Your scores are updated.');
     syncNow();
   }
 
@@ -3003,14 +2866,16 @@ import { webEnabled, wake, askClaude, inArchive } from './lib/ask.mjs?v=b127905e
 
   function toggleGuardrail(i) {
     const g = GUARDRAILS[i];
-    setOverride(g.group, g.key, guardrailOn(g) ? false : null);
+    const value = guardrailOn(g) ? false : null;
+    if (g.also) setOverride('adjustments', g.also, value);
+    setOverride(g.group, g.key, value);
   }
 
   function setAversion(key, strength) {
     const next = { ...overrides, aversions: { ...overrides.aversions } };
     if (strength === 'off') delete next.aversions[key];
     else if (Object.keys(next.aversions).length >= MAX_AVERSIONS && !next.aversions[key]) {
-      toast(`That is ${MAX_AVERSIONS} already. Take one off first.`, { error: true });
+      toast(`You can pick up to ${MAX_AVERSIONS}. Set one back to Fine first.`, { error: true });
       return;
     } else next.aversions[key] = strength;
     overrides = sync.stamp(next);
@@ -3053,10 +2918,10 @@ import { webEnabled, wake, askClaude, inArchive } from './lib/ask.mjs?v=b127905e
     const url = URL.createObjectURL(new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' }));
     const a = document.createElement('a');
     a.href = url;
-    a.download = 'constant-reader-verdicts.json';
+    a.download = 'constant-reader-books.json';
     a.click();
     URL.revokeObjectURL(url);
-    toast(`Exported ${rows.length} verdict${rows.length === 1 ? '' : 's'}.`);
+    toast(`Downloaded ${rows.length} book${rows.length === 1 ? '' : 's'}.`);
   }
 
   // ------------------------------------------------------------ sync
@@ -3134,7 +2999,7 @@ import { webEnabled, wake, askClaude, inArchive } from './lib/ask.mjs?v=b127905e
   // is somebody to have them.
   const hasProfile = () => !isEmpty(overrides);
 
-  const AT_RISK_LABEL = 'Your profile is saved in this browser only. Sign in with Google to keep it.';
+  const AT_RISK_LABEL = 'Sign in with Google. Your taste is saved on this device only.';
 
   function showAuth({ failing = false } = {}) {
     const account = read(ACCOUNT_KEY, null);
@@ -3148,16 +3013,16 @@ import { webEnabled, wake, askClaude, inArchive } from './lib/ask.mjs?v=b127905e
     $('auth-word').textContent = word;
     for (const el of $$('[data-auth] > span')) el.textContent = word;
     for (const el of $$('[data-at-risk]')) el.hidden = !atRisk;
-    $('auth').setAttribute('aria-label', signedIn ? `Signed out of ${name}` : atRisk ? AT_RISK_LABEL : 'Sign in with Google');
+    $('auth').setAttribute('aria-label', signedIn ? `Sign out of ${name}` : atRisk ? AT_RISK_LABEL : 'Sign in with Google');
 
     // The dot is a mark; this is the sentence behind it, beside the control that
     // fixes it. A mark nobody can get an explanation for is worse than no mark.
     const note = !signedIn
       ? (atRisk
-        ? 'Your profile and your saved books are in this browser only. Sign in to keep them, and to read the same feed on your other devices.'
-        : 'Saves stay on this device until you sign in.')
+        ? 'Your taste and saved books are on this device only. Sign in to keep them.'
+        : 'Sign in to use your saved books on any device.')
       : failing
-        ? `Signed in as ${name}. Not syncing right now — your books are safe on this device.`
+        ? `Signed in as ${name}. Not syncing right now. Your books are safe on this device.`
         : `Signed in as ${name}. Your books sync across your devices.`;
     $('auth-note').textContent = note;
     for (const el of $$('[data-auth-note]')) el.textContent = note;
@@ -3246,11 +3111,14 @@ import { webEnabled, wake, askClaude, inArchive } from './lib/ask.mjs?v=b127905e
   // likeliest reason is that they were mid-something and closed the dialog
   // rather than that they weighed it and declined. So it is said again, quietly,
   // in the flow rather than over the top of anything.
+  //
+  // For you only: every other screen that needs the answers carries its own way
+  // in, and two of the same ask on one screen is one too many.
+  const remindShown = () => promptSpentBefore && isEmpty(overrides) && !signedInNow()
+    && !remindHidden() && state.view === 'foryou';
   function showRemind() {
     const el = $('remind');
-    if (!el) return;
-    el.hidden = !(promptSpentBefore && isEmpty(overrides) && !signedInNow()
-      && !remindHidden() && state.view !== 'start');
+    if (el) el.hidden = !remindShown();
   }
 
   function bindOnboarding() {
@@ -3341,15 +3209,10 @@ import { webEnabled, wake, askClaude, inArchive } from './lib/ask.mjs?v=b127905e
     }, 500);
 
     $('firstrun-build').addEventListener('click', () => { dlg.close(); setView('start'); });
-    // Sign in and go, without waiting on the popup or the round trip.
-    //
-    // The order is the point: an account attached before the first question
-    // means the profile is kept as it is built, rather than the reader being
-    // asked a second time once they have something to lose. The builder is where
-    // they were headed either way, the profile does not need the account to be
-    // built, and a sign-in that fails should leave them building rather than
-    // stranded on an error.
-    $('firstrun-signin').addEventListener('click', () => { dlg.close(); doAuth(); setView('start'); });
+    // "I have an account": wait for the saved taste to arrive, so a returning
+    // reader lands on their own books. Only an account with no taste yet goes on
+    // to the questions, and a cancelled sign-in stays where it was.
+    $('firstrun-signin').addEventListener('click', () => { dlg.close(); doAuth().then(() => { if (user && !hasProfile()) setView('start'); }); });
     $('firstrun-later').addEventListener('click', () => dlg.close());
   }
 
@@ -3569,7 +3432,7 @@ import { webEnabled, wake, askClaude, inArchive } from './lib/ask.mjs?v=b127905e
             render();
           }
           window.scrollTo({ top: 0, behavior: 'smooth' });
-          announce(`Filtered to books tagged ${state.tag}.`);
+          announce(`Showing books tagged ${state.tag}.`);
           break;
         }
         case 'tag-all':
@@ -3580,7 +3443,7 @@ import { webEnabled, wake, askClaude, inArchive } from './lib/ask.mjs?v=b127905e
           setView('all');
           window.scrollTo({ top: 0, behavior: 'smooth' });
           break;
-        case 'clear-tag': state.tag = null; render(); announce('Tag filter cleared.'); break;
+        case 'clear-tag': state.tag = null; render(); announce('Showing all books.'); break;
         case 'unpick': {
           const key = btn.dataset.key;
           answers.liked = answers.liked.filter((k) => k !== key);
@@ -3590,15 +3453,15 @@ import { webEnabled, wake, askClaude, inArchive } from './lib/ask.mjs?v=b127905e
           // whole set of answers, so taking one out by hand would leave numbers
           // that no set of picks would ever have produced.
           if (answersReady(answers).ready) {
-            const built = buildProfile(profileForOverrides(), answers);
+            const built = buildProfile(profileForOverrides(), tasteAnswers());
             overrides = sync.stamp({ ...built, weights: normalizeWeights(built.weights) });
             write(OVERRIDES_KEY, overrides);
             profileVersion++;
             state.draftWeights = null;
             syncNow();
-            toast('Removed. Every score has been recalculated.');
+            toast('Removed. Your scores are updated.');
           } else {
-            toast('Removed. Too few left to build a profile — add some back.');
+            toast('Removed. Pick a few more so your scores can update.');
           }
           render();
           break;
@@ -3657,7 +3520,6 @@ import { webEnabled, wake, askClaude, inArchive } from './lib/ask.mjs?v=b127905e
           render();
           break;
         }
-        case 'satire': answers.satire = !answers.satire; render(); break;
         case 'refuse': {
           const k = btn.dataset.key;
           const i = answers.refused.indexOf(k);
@@ -3726,15 +3588,7 @@ import { webEnabled, wake, askClaude, inArchive } from './lib/ask.mjs?v=b127905e
         // two numbers that have to keep up are written directly.
         const label = ev.target.previousElementSibling?.querySelector('b');
         if (label) label.textContent = String(w[ev.target.dataset.weight]);
-        ev.target.setAttribute('aria-valuetext', `${w[ev.target.dataset.weight]} of 100 points`);
-        const total = draftTotal();
-        const el = $('weights-total');
-        if (el) {
-          el.textContent = `${total} / 100 points ${total === 100 ? 'total' : '— must total 100'}`;
-          el.dataset.over = String(total !== 100);
-        }
-        const save = document.querySelector('[data-action="save-profile"]');
-        if (save) save.disabled = total !== 100;
+        ev.target.setAttribute('aria-valuetext', `${w[ev.target.dataset.weight]} points`);
       }
     });
 
@@ -3818,13 +3672,12 @@ import { webEnabled, wake, askClaude, inArchive } from './lib/ask.mjs?v=b127905e
     try {
       res = await fetch('data/feed.json', { cache: 'no-cache' });
     } catch {
-      failure('The feed could not be loaded',
-        'Opening <code>index.html</code> straight off disk blocks the fetch. Serve the folder over HTTP and use the address it prints.');
+      failure('The books didn’t load', 'Check your connection, then reload the page.');
       return;
     }
-    if (!res.ok) { failure('No feed has been built yet', 'Run the build; it writes <code>data/feed.json</code>.'); return; }
+    if (!res.ok) { failure('The books didn’t load', 'Reload the page in a moment.'); return; }
     FEED = await res.json();
-    if (!FEED.books?.length) { failure('The feed is empty', 'The build ran but found nothing. Check the source report it printed.'); return; }
+    if (!FEED.books?.length) { failure('The books didn’t load', 'Reload the page in a moment.'); return; }
 
     // Is this copy of the app the one that was published?
     //

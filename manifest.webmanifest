@@ -1,7 +1,7 @@
 {
   "name": "Constant Reader",
   "short_name": "Constant Reader",
-  "description": "Independent reading intelligence. Everything the literary press reviewed, scored out of ten.",
+  "description": "Book reviews from the literary press, ranked by your taste.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

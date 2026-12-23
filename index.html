@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Constant Reader</title>
 <link rel="icon" href="icons/cr-mark.svg" type="image/svg+xml">
-<meta name="description" content="Every book the literary press reviews, ranked against your own taste. Answer three questions and the feed becomes yours.">
+<meta name="description" content="Book reviews from the literary press, ranked by your taste.">
 
 <!-- What a shared link shows. Without these a preview is a bare URL, which tells
      nobody what this is; the old description also still said the scores were
@@ -22,7 +22,7 @@
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Constant Reader">
 <meta property="og:title" content="Constant Reader">
-<meta property="og:description" content="Every book the literary press reviews, ranked against your own taste. Answer three questions and the feed becomes yours.">
+<meta property="og:description" content="Book reviews from the literary press, ranked by your taste.">
 <meta property="og:url" content="https://www.constantreader.app/">
 <meta property="og:image" content="https://www.constantreader.app/icons/constant-reader-512.png">
 <meta property="og:image:type" content="image/png">
@@ -31,7 +31,7 @@
 <meta property="og:image:alt" content="The Constant Reader monogram: the letters C and R cut on the diagonal in a garnet tile with a brass edge.">
 <meta name="twitter:card" content="summary">
 <meta name="twitter:title" content="Constant Reader">
-<meta name="twitter:description" content="Every book the literary press reviews, ranked against your own taste. Answer three questions and the feed becomes yours.">
+<meta name="twitter:description" content="Book reviews from the literary press, ranked by your taste.">
 <meta name="twitter:image" content="https://www.constantreader.app/icons/constant-reader-512.png">
 <!-- Sign-in's first click was being eaten by the popup blocker.
      `sync.warm()` fetches Google's Identity Services script on pointerdown so it
@@ -52,7 +52,7 @@
      three faces are also fetched: without them a Windows or Android reader gets
      Georgia everywhere and the display/text/interface division collapses. -->
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bodoni+Moda:ital,opsz,wght@0,6..96,400..700;1,6..96,400..600&family=IBM+Plex+Sans:wght@400;500;600&family=Source+Serif+4:ital,opsz,wght@0,8..60,400..600;1,8..60,400&display=swap">
-<link rel="stylesheet" href="app.css?v=b127905eea">
+<link rel="stylesheet" href="app.css?v=08ab528ec9">
 
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icons/constant-reader-180.png">
@@ -104,28 +104,27 @@
       <svg class="cr-mark" viewBox="0 0 32 32" aria-hidden="true"><use href="#i-cr"/></svg>
       <span class="wordmark-text">
         <span class="wordmark-name">Constant Reader</span>
-        <span class="wordmark-sub">Independent reading intelligence</span>
+        <span class="wordmark-sub">Ranked for you</span>
       </span>
     </a>
     <nav class="sidenav" aria-label="Sections">
       <button class="sidenav-item" data-view="foryou"><svg class="ico" viewBox="0 0 24 24"><use href="#i-sparkles"/></svg><span>For you</span></button>
       <button class="sidenav-item" data-view="search"><svg class="ico" viewBox="0 0 24 24"><use href="#i-search"/></svg><span>Search</span></button>
-      <button class="sidenav-item" data-view="feed"><svg class="ico" viewBox="0 0 24 24"><use href="#i-listfilter"/></svg><span>Review feed</span></button>
+      <button class="sidenav-item" data-view="feed"><svg class="ico" viewBox="0 0 24 24"><use href="#i-listfilter"/></svg><span>Reviews</span></button>
       <button class="sidenav-item" data-view="all"><svg class="ico" viewBox="0 0 24 24"><use href="#i-library"/></svg><span>All books</span></button>
       <button class="sidenav-item" data-view="saved"><svg class="ico" viewBox="0 0 24 24"><use href="#i-bookmark"/></svg><span>Saved</span><em class="nav-count" data-saved-count>0</em></button>
-      <button class="sidenav-item" data-view="taste"><svg class="ico" viewBox="0 0 24 24"><use href="#i-compass"/></svg><span>Taste</span></button>
-      <button class="sidenav-item" data-view="profile"><svg class="ico" viewBox="0 0 24 24"><use href="#i-sliders"/></svg><span>Profile</span><em class="nav-dot" data-profile-dot hidden>&bull;</em></button>
+      <button class="sidenav-item" data-view="taste"><svg class="ico" viewBox="0 0 24 24"><use href="#i-compass"/></svg><span>Your taste</span></button>
+      <button class="sidenav-item" data-view="profile"><svg class="ico" viewBox="0 0 24 24"><use href="#i-sliders"/></svg><span>Settings</span><em class="nav-dot" data-profile-dot hidden>&bull;</em></button>
     </nav>
   </div>
 
   <div class="sidebar-foot">
     <div class="status-card">
-      <p class="status-card-top"><span class="status-live" aria-hidden="true"></span><span>Profile v<b id="profile-rev">2</b></span><em>Live</em></p>
-      <p class="status-card-rule"><span id="threshold-line">7+ is recommended</span></p>
+      <p class="status-card-rule" id="threshold-line"></p>
       <p class="status-card-when" id="rebuilt-line"></p>
     </div>
     <button class="btn btn-ghost btn-block" id="auth"><svg class="ico" viewBox="0 0 24 24"><use href="#i-user"/></svg><span id="auth-word">Sign in</span><em class="at-risk" data-at-risk hidden aria-hidden="true">&bull;</em></button>
-    <p class="privacy" id="auth-note">Saves stay on this device until you sign in.</p>
+    <p class="privacy" id="auth-note">Sign in to use your saved books on any device.</p>
   </div>
 </aside>
 
@@ -145,14 +144,14 @@
   <nav class="menu-grid" aria-label="All sections">
     <button class="menu-item" data-view="foryou"><svg class="ico" viewBox="0 0 24 24"><use href="#i-sparkles"/></svg><span>For you</span></button>
     <button class="menu-item" data-view="search"><svg class="ico" viewBox="0 0 24 24"><use href="#i-search"/></svg><span>Search</span></button>
-    <button class="menu-item" data-view="feed"><svg class="ico" viewBox="0 0 24 24"><use href="#i-listfilter"/></svg><span>Review feed</span></button>
+    <button class="menu-item" data-view="feed"><svg class="ico" viewBox="0 0 24 24"><use href="#i-listfilter"/></svg><span>Reviews</span></button>
     <button class="menu-item" data-view="all"><svg class="ico" viewBox="0 0 24 24"><use href="#i-library"/></svg><span>All books</span></button>
     <button class="menu-item" data-view="saved"><svg class="ico" viewBox="0 0 24 24"><use href="#i-bookmark"/></svg><span>Saved</span><em class="nav-count" data-saved-count>0</em></button>
-    <button class="menu-item" data-view="taste"><svg class="ico" viewBox="0 0 24 24"><use href="#i-compass"/></svg><span>Taste</span></button>
-    <button class="menu-item" data-view="profile"><svg class="ico" viewBox="0 0 24 24"><use href="#i-sliders"/></svg><span>Profile</span></button>
+    <button class="menu-item" data-view="taste"><svg class="ico" viewBox="0 0 24 24"><use href="#i-compass"/></svg><span>Your taste</span></button>
+    <button class="menu-item" data-view="profile"><svg class="ico" viewBox="0 0 24 24"><use href="#i-sliders"/></svg><span>Settings</span></button>
   </nav>
   <button class="btn btn-ghost btn-block menu-signin" data-auth><svg class="ico" viewBox="0 0 24 24"><use href="#i-user"/></svg><span>Sign in</span><em class="at-risk" data-at-risk hidden aria-hidden="true">&bull;</em></button>
-  <p class="privacy" data-auth-note>Saves stay on this device until you sign in.</p>
+  <p class="privacy" data-auth-note>Sign in to use your saved books on any device.</p>
 </div>
 
 <main class="pane" id="main">
@@ -165,10 +164,10 @@
        somebody else's numbers, and false since: nothing is scored here until
        you answer. Same fix #firstrun (below) already got, applied here too. -->
   <aside class="remind" id="remind" hidden>
-    <p class="remind-text">Nothing here is ranked yet — every book is in the order the press reviewed it. Three questions, about two minutes, and it reorders around what you read for.</p>
+    <p class="remind-text">Tell us what you like, and the best matches move to the top. It takes about two minutes.</p>
     <div class="remind-actions">
-      <button class="btn btn-solid" id="remind-build">Build your profile</button>
-      <button class="btn btn-quiet" id="remind-hide" aria-label="Hide this reminder until your next visit">Hide for now</button>
+      <button class="btn btn-solid" id="remind-build">Set up your taste</button>
+      <button class="btn btn-quiet" id="remind-hide" aria-label="Hide this reminder until your next visit">Not now</button>
     </div>
   </aside>
 
@@ -186,7 +185,7 @@
         <em>A better filter for the books being talked about now.</em>
       </span>
     </div>
-    <p class="colophon-note">Scores are transparent signals, not verdicts. Every recommendation shows its working.</p>
+    <p class="colophon-note">A score is how well a book matches your taste. It doesn’t rate the book.</p>
   </footer>
 </main>
 
@@ -201,15 +200,12 @@
 <div class="dossier" id="dossier" role="dialog" aria-modal="true" aria-labelledby="dossier-title" hidden></div>
 
 <dialog class="firstrun" id="needauth" aria-labelledby="needauth-title">
-  <p class="eyebrow">This one needs an account</p>
-  <h2 id="needauth-title">Sign in to keep it.</h2>
-  <p class="firstrun-body" id="needauth-why">Everything you have done so far is held in this browser and nowhere else.</p>
-  <p class="firstrun-body">Signing in with Google creates the account if you do not have one. There is no separate form and no password to choose.</p>
+  <h2 id="needauth-title">Sign in to keep your taste</h2>
+  <p class="firstrun-body" id="needauth-why">It’s saved on this device only. Sign in to keep it safe and use it on your other devices.</p>
   <div class="firstrun-actions">
     <button class="btn btn-solid" id="needauth-signin" data-auth autofocus>Continue with Google</button>
     <button class="btn btn-quiet" id="needauth-later">Not now</button>
   </div>
-  <p class="privacy">Your books and your profile stay on this device either way. Signing in copies them to your account so the same feed opens wherever else you read.</p>
 </dialog>
 
 <dialog class="firstrun" id="firstrun" aria-labelledby="firstrun-title">
@@ -226,13 +222,12 @@
        afterwards. An account is what makes a taste profile outlive this browser
        and follow the reader to another one, so the button says that rather than
        naming a flow. -->
-  <p class="eyebrow">First time here</p>
-  <h2 id="firstrun-title">Nothing here is ranked yet.</h2>
-  <p class="firstrun-body">Every book is in the order the press reviewed it, and none of them carries a score, because a score here measures fit with a particular reader. Three questions, about two minutes, and the whole thing reorders around what you read for.</p>
+  <h2 id="firstrun-title">Find books you’ll love.</h2>
+  <p class="firstrun-body">Tell us what you like, and every book gets a score for how well it matches you. It takes about two minutes.</p>
   <div class="firstrun-actions">
-    <button class="btn btn-solid" id="firstrun-build" autofocus>Answer the three questions</button>
-    <button class="btn" id="firstrun-signin">Sign in first, so it is kept</button>
-    <button class="btn btn-quiet" id="firstrun-later">Just let me look</button>
+    <button class="btn btn-solid" id="firstrun-build" autofocus>Set up your taste</button>
+    <button class="btn" id="firstrun-signin">I have an account</button>
+    <button class="btn btn-quiet" id="firstrun-later">Just browse</button>
   </div>
 </dialog>
 
@@ -243,6 +238,6 @@
      the point a plain reload — or even a PWA reinstall — clears it. Bump the
      query string whenever app.js changes, so a fix is never sitting there
      unseen because the old file was still the one cached. -->
-<script type="module" src="app.js?v=b127905eea"></script>
+<script type="module" src="app.js?v=08ab528ec9"></script>
 </body>
 </html>

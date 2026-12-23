@@ -1967,3 +1967,19 @@ button.tag { cursor: pointer; }
 .asksearch-mode[data-state="done"] { color: var(--graphite); }
 @keyframes ask-pulse { 50% { opacity: .35; } }
 @media (prefers-reduced-motion: reduce) { .asksearch-mode[data-state="loading"] .ico { animation: none; } }
+
+/* A label keeps its size inside a panel. The panels style every paragraph in
+   them, and an eyebrow is a paragraph, so labels were drawn at body size. */
+.dossier-block .eyebrow, .dash-side .eyebrow, .start-block .eyebrow { font-size: 10px; line-height: 1.4; color: var(--brass); margin: 0; }
+.dossier-block .dossier-facts { font-size: 11px; }
+
+/* Focus moves to the heading when a screen changes, so a screen reader says
+   where it is. Nobody can act on a heading, so it draws no ring. */
+.view-head h1:focus { outline: none; }
+
+/* Before there is a score there is no score line. */
+.row-score:empty { display: none; }
+
+/* The dial's two lines are one figure, so they sit together in the middle. */
+.calibrate-dial { place-content: center; line-height: 1; gap: 4px; }
+.status-card-rule:first-child { margin-top: 0; }
