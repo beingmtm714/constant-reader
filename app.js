@@ -8,20 +8,20 @@
    browser and the build can never disagree about what a number means. This file
    decides what is shown and in what order. */
 
-import * as saved from './lib/saved-books.mjs?v=bc0774748e';
-import { RETAILERS, linkFor, canFindCopy } from './lib/retailers.mjs?v=bc0774748e';
-import { createAnalytics } from './lib/analytics.mjs?v=bc0774748e';
-import { buildTasteModel, tunedTotal, explore, MIN_SIGNAL, MIN_JUDGMENTS, MAX_ADJUSTMENT } from './lib/taste.mjs?v=bc0774748e';
-import { outOfTen, RECOMMEND_AT } from './lib/recommend.mjs?v=bc0774748e';
-import { rescore, isEmpty, bandKey, AVERSION_STRENGTHS, MAX_AVERSIONS, EMPTY as EMPTY_OVERRIDES } from './lib/overrides.mjs?v=bc0774748e';
-import { READS, REFUSALS, MIN_PICKS, answersReady, chipsFor, groupedChipsFor, buildProfile } from './lib/onboard.mjs?v=bc0774748e';
-import * as sync from './lib/sync.mjs?v=bc0774748e';
-import * as push from './lib/push.mjs?v=bc0774748e';
-import { jacketFor } from './lib/jacket.mjs?v=bc0774748e';
-import { cleanBlurb, bestBlurb } from './lib/blurb.mjs?v=bc0774748e';
-import { coverFor, fillsSlot } from './lib/cover.mjs?v=bc0774748e';
-import { buildIndex as buildSearchIndex, search as runSearch, EXAMPLES as SEARCH_EXAMPLES } from './lib/search.mjs?v=bc0774748e';
-import { askEnabled, askByMeaning } from './lib/ask.mjs?v=bc0774748e';
+import * as saved from './lib/saved-books.mjs?v=26e6c753e9';
+import { RETAILERS, linkFor, canFindCopy } from './lib/retailers.mjs?v=26e6c753e9';
+import { createAnalytics } from './lib/analytics.mjs?v=26e6c753e9';
+import { buildTasteModel, tunedTotal, explore, MIN_SIGNAL, MIN_JUDGMENTS, MAX_ADJUSTMENT } from './lib/taste.mjs?v=26e6c753e9';
+import { outOfTen, RECOMMEND_AT } from './lib/recommend.mjs?v=26e6c753e9';
+import { rescore, isEmpty, bandKey, AVERSION_STRENGTHS, MAX_AVERSIONS, EMPTY as EMPTY_OVERRIDES } from './lib/overrides.mjs?v=26e6c753e9';
+import { READS, REFUSALS, MIN_PICKS, answersReady, chipsFor, groupedChipsFor, buildProfile } from './lib/onboard.mjs?v=26e6c753e9';
+import * as sync from './lib/sync.mjs?v=26e6c753e9';
+import * as push from './lib/push.mjs?v=26e6c753e9';
+import { jacketFor } from './lib/jacket.mjs?v=26e6c753e9';
+import { cleanBlurb, bestBlurb } from './lib/blurb.mjs?v=26e6c753e9';
+import { coverFor, fillsSlot } from './lib/cover.mjs?v=26e6c753e9';
+import { buildIndex as buildSearchIndex, search as runSearch, EXAMPLES as SEARCH_EXAMPLES } from './lib/search.mjs?v=26e6c753e9';
+import { webEnabled, askWeb, inArchive } from './lib/ask.mjs?v=26e6c753e9';
 
 (() => {
   'use strict';
@@ -126,8 +126,6 @@ import { askEnabled, askByMeaning } from './lib/ask.mjs?v=bc0774748e';
     // to the first of them.
     sqRun: '',
     searching: false,
-    // The meaning pass for the current query: { q, status, found }. See startAsk.
-    ask: null,
     openMenu: null,
     draftWeights: null,
   };
@@ -1666,32 +1664,69 @@ import { askEnabled, askByMeaning } from './lib/ask.mjs?v=bc0774748e';
     limit,
   });
 
-  // The meaning pass (lib/ask.mjs) for the query now on screen. Keyword
-  // results show at once; this replaces them when it answers, and leaves them
-  // standing, with a line saying so, when it cannot.
-  function startAsk(q) {
-    if (!askEnabled() || !q) { state.ask = null; return; }
-    if (state.ask?.q === q && state.ask.status !== 'failed') return;
-    state.ask = { q, status: 'loading', found: null };
-    render();
-    askByMeaning(q, { keyword: (query, limit) => keywordSearch(query, limit).results, fitOf: searchFit })
-      .then((found) => {
-        if (state.ask?.q !== q) return;
-        state.ask = { q, status: found?.results.length ? 'done' : 'failed', found };
-        if (state.view === 'search' && state.sqRun.trim() === q) render();
-      });
+  // The web half of a search (lib/ask.mjs). Called when a question is submitted
+  // and never while one is being typed: each one is a real web search on a paid
+  // key. Answers are kept for the session, so going back to one is instant.
+  const webAnswers = new Map();
+  async function startWeb(q) {
+    if (!webEnabled() || !q) return;
+    if (['loading', 'done'].includes(webAnswers.get(q)?.status)) return;
+    const show = (answer) => {
+      webAnswers.set(q, answer);
+      if (state.view === 'search' && state.sqRun.trim() === q) render();
+    };
+    show({ status: 'loading', books: [] });
+    const named = (rows) => rows.slice(0, 60).map((e) => ({ title: e.book.title, author: e.book.author || '' }));
+    show(await askWeb({
+      q,
+      token: signedInNow() ? await sync.idToken() : null,
+      saved: named(saved.listSaved(verdicts, FEED.books, 'recent')),
+      passed: named(FEED.books.filter(passed)),
+    }));
+  }
+
+  // Six states, one place. The archive's own matches sit underneath in all of
+  // them, so a failure here never leaves an empty screen.
+  function webResults(q) {
+    const web = webAnswers.get(q);
+    if (!web) return '';
+    const line = {
+      loading: `${ico('search')}<span>Searching the web and choosing by your taste. This can take half a minute.</span>`,
+      'signed-out': '<span>Web search belongs to the owner of this app. If that’s you, sign in and search again.</span>',
+      'not-owner': '<span>Web search is only open to the owner of this app.</span>',
+      'day-cap': '<span>You’ve reached today’s limit for web searches. It resets at midnight, Central time.</span>',
+      failed: '<span>The web search didn’t finish. Search again to retry.</span>',
+      done: web.books.length ? '' : '<span>The web search found nothing worth recommending for this.</span>',
+    }[web.status];
+    return `<section class="webpicks" aria-labelledby="webpicks-h">
+      <h2 class="webpicks-h" id="webpicks-h">From the web</h2>
+      <div role="status">${line ? `<p class="asksearch-mode" data-state="${web.status}">${line}</p>` : ''}</div>
+      ${web.books.length ? `<ul class="rows">${web.books.map(webRow).join('')}</ul>` : ''}
+    </section>`;
+  }
+
+  function webRow(book, i) {
+    const known = inArchive(book, FEED.books);
+    if (known) return feedRow({ e: known, s: scoreOf(known), note: [book.why, book.caution && `Against it: ${book.caution}`].filter(Boolean).join(' ') }, i);
+    const meta = [book.year, book.kind, book.translator && `translated by ${book.translator}`].filter(Boolean).join(' · ');
+    const shops = RETAILERS.map((r) => ({ r, link: linkFor(r.id, book) })).filter((x) => x.link);
+    return `<li><article class="webpick">
+      <h3 class="row-title">${esc(book.title)}<span class="row-author">${esc(book.author)}</span></h3>
+      <p class="row-meta">${esc(meta)}</p>
+      <p class="webpick-why">${esc(book.why)}</p>
+      ${book.caution ? `<p class="webpick-caution"><b>Against it:</b> ${esc(book.caution)}</p>` : ''}
+      <p class="webpick-links">
+        ${/^https?:\/\//.test(book.source?.url || '')
+          ? `<a href="${esc(book.source.url)}" target="_blank" rel="noopener noreferrer">Read about it at ${esc(book.source.name)}</a>`
+          : '<span>No page found to check this one against</span>'}
+        ${shops.map(({ r, link }) => `<a href="${esc(link.url)}" target="_blank" rel="noopener noreferrer">${esc(r.name)}</a>`).join('')}
+      </p>
+    </article></li>`;
   }
 
   function viewSearch() {
     const q = state.sqRun.trim();
-    const ask = q && state.ask?.q === q ? state.ask : null;
-    const keyword = q ? keywordSearch(q, 200) : null;
-    // Meaning results stand in for the keyword ones, but keep the keyword
-    // reading of the query: the band and length facets it found are still
-    // what the archive understood, and the read-back says so.
-    const found = ask?.status === 'done'
-      ? { ...keyword, results: ask.found.results, total: ask.found.total, terms: ask.found.terms, meaning: true }
-      : keyword;
+    const found = q ? keywordSearch(q, 200) : null;
 
     const rows = found ? found.results.slice(0, state.searchLimit) : [];
 
@@ -1701,7 +1736,7 @@ import { askEnabled, askByMeaning } from './lib/ask.mjs?v=bc0774748e';
         title: 'Search',
         lede: hasProfile()
           ? `Describe the book you want. Where two books answer equally well, your profile decides the order.`
-          : `Describe the book you want. This reads ${esc(String(FEED.books.length))} books the press has written about, and nothing outside them.`,
+          : `Describe the book you want. This reads ${esc(String(FEED.books.length))} books the press has written about${webEnabled() ? '' : ', and nothing outside them'}.`,
         aside: found ? `${found.total} match${found.total === 1 ? '' : 'es'}` : '',
       })}
 
@@ -1717,17 +1752,14 @@ import { askEnabled, askByMeaning } from './lib/ask.mjs?v=bc0774748e';
         <p class="asksearch-note">Plain sentences work. So do lengths, years, “in translation”, and “like <em>Trust</em>”.</p>
       </form>
 
-      ${ask ? `<p class="asksearch-mode" data-state="${ask.status}" role="status">${
-        ask.status === 'loading' ? `${ico('search')}<span>Reading the question for meaning… these are word matches until it answers.</span>`
-        : ask.status === 'done' ? `<span>Chosen for what you asked, from what critics wrote about each book.</span>`
-        : `<span>Couldn’t read this for meaning just now, so these are word matches.</span>`}</p>` : ''}
+      ${q ? webResults(q) : ''}
 
       ${!q ? `<div class="asksearch-eg">
         <p class="eyebrow">Try one of these</p>
         <div class="asksearch-chips">${SEARCH_EXAMPLES.map((x) =>
           `<button class="chip" data-action="example" data-q="${esc(x)}">${esc(x)}</button>`).join('')}</div>
         <p class="asksearch-limit">Every match comes from what a critic or a publisher wrote about the book. Ask for a family saga in translation and it finds one; ask for something that feels like early Denis Johnson and it is guessing.</p>
-      </div>` : readback(found)}
+      </div>` : `${webAnswers.has(q) ? '<h2 class="webpicks-h">In the archive</h2>' : ''}${readback(found)}`}
 
       ${q ? (rows.length
         ? `<ul class="rows">${rows.map(searchRow).join('')}</ul>${
@@ -1756,12 +1788,17 @@ import { askEnabled, askByMeaning } from './lib/ask.mjs?v=bc0774748e';
   // time, for the same reason: see the input handler in bindGlobal().
   let qTimer = null;
 
-  function queueSearch({ now = false } = {}) {
+  function queueSearch({ now = false, web = false } = {}) {
     clearTimeout(searchTimer);
     const run = () => {
       searchTimer = null;
       const q = state.sq.trim();
-      if (q === state.sqRun) { setSearching(false); return; }
+      if (q === state.sqRun) {
+        setSearching(false);
+        // The words already settled while being typed; Return still means search.
+        if (web) startWeb(q);
+        return;
+      }
       // An index that already exists costs nothing, so the spinner is only put
       // up for the build. Showing it for 17ms is a flash, which reads as a fault.
       const heavy = !searchIndex && q;
@@ -1787,7 +1824,7 @@ import { askEnabled, askByMeaning } from './lib/ask.mjs?v=bc0774748e';
           const next = $('sq');
           if (next) { next.focus(); try { next.setSelectionRange(at, end); } catch { /* not selectable */ } }
         }
-        startAsk(q);
+        if (web) startWeb(q);
       };
       if (!heavy) { go(); return; }
       // Two frames, so the spinner is painted before the work that blocks the
@@ -1834,14 +1871,6 @@ import { askEnabled, askByMeaning } from './lib/ask.mjs?v=bc0774748e';
     for (const t of q.tags) bits.push(`<span class="rb-item" data-kind="tag">${esc(t.label)}</span>`);
     for (const f of q.echo) bits.push(`<span class="rb-item" data-kind="facet">${esc(f)}</span>`);
     for (const t of q.typed || []) bits.push(`<span class="rb-item" data-kind="word">“${esc(t)}”</span>`);
-    if (found.meaning) {
-      return `<div class="readback">
-        <p class="eyebrow">What this read</p>
-        ${bits.length ? `<div class="rb-items">${bits.join('')}</div>` : ''}
-        ${found.terms?.length ? `<p class="readback-note">Also looked for ${found.terms.slice(0, 10).map((t) => `<b>${esc(t)}</b>`).join(', ')}, then kept the books that answer the question.</p>` : ''}
-      </div>`;
-    }
-
     if (!bits.length) {
       return `<div class="readback" data-state="empty"><p class="eyebrow">What this read</p>
         <p>Nothing in that query named a subject, a shape or a length this archive records, so it went looking in the review text alone.</p></div>`;
@@ -3168,7 +3197,7 @@ import { askEnabled, askByMeaning } from './lib/ask.mjs?v=bc0774748e';
       if (ev.target.id === 'askform') {
         ev.preventDefault();
         $('sq')?.blur();
-        queueSearch({ now: true });
+        queueSearch({ now: true, web: true });
         return;
       }
       // The ask box on For you hands the question to the Search screen, which
@@ -3180,7 +3209,7 @@ import { askEnabled, askByMeaning } from './lib/ask.mjs?v=bc0774748e';
         if (!q) return;
         state.sq = q;
         setView('search');
-        queueSearch({ now: true });
+        queueSearch({ now: true, web: true });
       }
     });
 
@@ -3515,7 +3544,7 @@ import { askEnabled, askByMeaning } from './lib/ask.mjs?v=bc0774748e';
           break;
         case 'example':
           state.sq = btn.dataset.q;
-          queueSearch({ now: true });
+          queueSearch({ now: true, web: true });
           break;
         case 'more-cards': state.allLimit += CARD_PAGE; render(); break;
         case 'save-profile': saveProfile(); break;
