@@ -1937,20 +1937,19 @@ button.tag { cursor: pointer; }
   max-width: 62ch;
 }
 
-/* Books found on the web, above the archive's own matches. */
-.webpicks-h {
-  margin: 0; font-family: var(--font-display); font-weight: 400;
-  font-size: 24px; line-height: 1.1; color: var(--porcelain);
+/* Marks the rows already in the archive, in a list that also holds books it lacks. */
+.row-from {
+  display: inline-block; margin: 0 0 8px; padding: 3px 7px;
+  border: 1px solid #b69a6273; border-radius: 2px;
+  font-family: var(--font-ui); font-size: 12px; line-height: 1.3; color: var(--brass);
 }
-.webpicks .rows { margin-top: 14px; }
-/* The view's own gap is set for sections; a heading sits closer to what it names. */
-.view > .webpicks-h { margin-bottom: -20px; }
-.webpicks-h2 { margin-top: 28px; }
-.webpicks-more { margin-top: 18px; }
 .webpick {
   padding: 18px 16px; border: 1px solid var(--hairline);
   border-radius: var(--radius); background: var(--malachite);
 }
+.webpick[data-family="1"] { background: var(--lapis); }
+.webpick[data-family="2"] { background: var(--garnet); }
+.webpick[data-family="3"] { background: var(--olive-jade); }
 .webpick-why { margin: 10px 0 0; font-size: 16px; line-height: 1.5; color: #ffffffe6; max-width: 62ch; }
 .webpick-caution { margin: 8px 0 0; font-size: 14px; line-height: 1.5; color: #ffffffb8; max-width: 62ch; }
 .webpick-caution b { font-weight: 600; }

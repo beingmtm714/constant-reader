@@ -8,20 +8,20 @@
    browser and the build can never disagree about what a number means. This file
    decides what is shown and in what order. */
 
-import * as saved from './lib/saved-books.mjs?v=c4a6519c4e';
-import { RETAILERS, linkFor, canFindCopy } from './lib/retailers.mjs?v=c4a6519c4e';
-import { createAnalytics } from './lib/analytics.mjs?v=c4a6519c4e';
-import { buildTasteModel, tunedTotal, explore, MIN_SIGNAL, MIN_JUDGMENTS, MAX_ADJUSTMENT } from './lib/taste.mjs?v=c4a6519c4e';
-import { outOfTen, RECOMMEND_AT } from './lib/recommend.mjs?v=c4a6519c4e';
-import { rescore, isEmpty, bandKey, AVERSION_STRENGTHS, MAX_AVERSIONS, EMPTY as EMPTY_OVERRIDES } from './lib/overrides.mjs?v=c4a6519c4e';
-import { READS, REFUSALS, MIN_PICKS, answersReady, chipsFor, groupedChipsFor, buildProfile } from './lib/onboard.mjs?v=c4a6519c4e';
-import * as sync from './lib/sync.mjs?v=c4a6519c4e';
-import * as push from './lib/push.mjs?v=c4a6519c4e';
-import { jacketFor } from './lib/jacket.mjs?v=c4a6519c4e';
-import { cleanBlurb, bestBlurb } from './lib/blurb.mjs?v=c4a6519c4e';
-import { coverFor, fillsSlot } from './lib/cover.mjs?v=c4a6519c4e';
-import { buildIndex as buildSearchIndex, search as runSearch, EXAMPLES as SEARCH_EXAMPLES } from './lib/search.mjs?v=c4a6519c4e';
-import { webEnabled, wake, askClaude, inArchive } from './lib/ask.mjs?v=c4a6519c4e';
+import * as saved from './lib/saved-books.mjs?v=0660443039';
+import { RETAILERS, linkFor, canFindCopy } from './lib/retailers.mjs?v=0660443039';
+import { createAnalytics } from './lib/analytics.mjs?v=0660443039';
+import { buildTasteModel, tunedTotal, explore, MIN_SIGNAL, MIN_JUDGMENTS, MAX_ADJUSTMENT } from './lib/taste.mjs?v=0660443039';
+import { outOfTen, RECOMMEND_AT } from './lib/recommend.mjs?v=0660443039';
+import { rescore, isEmpty, bandKey, AVERSION_STRENGTHS, MAX_AVERSIONS, EMPTY as EMPTY_OVERRIDES } from './lib/overrides.mjs?v=0660443039';
+import { READS, REFUSALS, MIN_PICKS, answersReady, chipsFor, groupedChipsFor, buildProfile } from './lib/onboard.mjs?v=0660443039';
+import * as sync from './lib/sync.mjs?v=0660443039';
+import * as push from './lib/push.mjs?v=0660443039';
+import { jacketFor } from './lib/jacket.mjs?v=0660443039';
+import { cleanBlurb, bestBlurb } from './lib/blurb.mjs?v=0660443039';
+import { coverFor, fillsSlot } from './lib/cover.mjs?v=0660443039';
+import { buildIndex as buildSearchIndex, search as runSearch, EXAMPLES as SEARCH_EXAMPLES } from './lib/search.mjs?v=0660443039';
+import { webEnabled, wake, askClaude, inArchive } from './lib/ask.mjs?v=0660443039';
 
 (() => {
   'use strict';
@@ -947,7 +947,7 @@ import { webEnabled, wake, askClaude, inArchive } from './lib/ask.mjs?v=c4a6519c
   }
 
   function feedRow(row, i) {
-    const { e, s, note, hit } = row;
+    const { e, s, note, hit, archived } = row;
     const b = e.book;
     const status = scoreStatus(e);
     const scored = status === 'scored';
@@ -1014,6 +1014,7 @@ import { webEnabled, wake, askClaude, inArchive } from './lib/ask.mjs?v=c4a6519c
         ${hasProfile() && scored && rec ? `<span class="row-rec">${ico('sparkles')}Recommended</span>` : ''}
       </div>
       <div class="row-main">
+        ${archived ? '<p class="row-from">In the archive</p>' : ''}
         <h3 class="row-title">${esc(b.title)}${
           b.author ? `<span class="row-author">${esc(b.author)}</span>` : ''}</h3>
         ${src}
@@ -1667,7 +1668,8 @@ import { webEnabled, wake, askClaude, inArchive } from './lib/ask.mjs?v=c4a6519c
   // Claude's half of a search (lib/ask.mjs). Called when a question is submitted
   // and never while one is being typed, because each one costs money. Answers
   // are kept for the session, so going back to one is instant.
-  //   { status, books, more: { status, books } }   more is the web search
+  //   { status, books, more: { status, books } }   more is the web pass, which
+  //   starts by itself once the first picks are in and adds to the same list
   const claudeAnswers = new Map();
   const askInput = async (q) => {
     const named = (rows) => rows.slice(0, 60).map((e) => ({ title: e.book.title, author: e.book.author || '' }));
@@ -1677,25 +1679,53 @@ import { webEnabled, wake, askClaude, inArchive } from './lib/ask.mjs?v=c4a6519c
       ? await Promise.race([sync.idToken(), new Promise((r) => setTimeout(r, 10000, null))]) : null;
     return {
       q, token,
-      saved: named(saved.listSaved(verdicts, FEED.books, 'recent')),
+      saved: named(saved.listSaved(verdicts, FEED.books, 'recent').map((row) => row.entry)),
       passed: named(FEED.books.filter(passed)),
     };
   };
   const showAnswer = (q, answer) => {
     claudeAnswers.set(q, answer);
-    if (state.view === 'search' && state.sqRun.trim() === q) render();
+    if (state.view === 'search' && state.sqRun.trim() === q) holdPlace(render);
   };
 
-  async function startAsk(q) {
-    if (!webEnabled() || !q) return;
-    if (['loading', 'done'].includes(claudeAnswers.get(q)?.status)) return;
-    showAnswer(q, { status: 'loading', books: [] });
-    const input = await askInput(q);
-    if (!input.token && signedInNow()) { showAnswer(q, { status: 'no-token', books: [] }); return; }
-    showAnswer(q, await askClaude(input, { onBooks: (books) => showAnswer(q, { status: 'loading', books }) }));
+  // Books join the middle of the list while somebody may be reading further
+  // down it. The row at the top of the screen stays where it is. Safari has no
+  // scroll anchoring that survives the list being redrawn, so it is done here.
+  function holdPlace(draw) {
+    const rows = () => [...document.querySelectorAll('.search-feed > li')];
+    const name = (li) => li.querySelector('.row-title')?.textContent;
+    const at = window.scrollY > 0 ? rows().find((li) => li.getBoundingClientRect().bottom > 80) : null;
+    const key = at && name(at), top = at?.getBoundingClientRect().top;
+    draw();
+    if (!key || top > 80) return;
+    const now = rows().find((li) => name(li) === key);
+    if (now) window.scrollBy({ top: now.getBoundingClientRect().top - top, behavior: 'instant' });
   }
 
-  async function startWeb(q) {
+  // Whatever goes wrong, the screen says so. An error thrown on the way out once
+  // left it on "choosing" for good (2026-12-23, for any reader with a saved book).
+  async function startAsk(q) {
+    try { await ask(q); } catch (err) {
+      console.error('search', err);
+      showAnswer(q, { status: 'failed', books: claudeAnswers.get(q)?.books || [] });
+    }
+  }
+
+  async function ask(q) {
+    if (!webEnabled() || !q) return;
+    const have = claudeAnswers.get(q);
+    if (have?.status === 'loading') return;
+    if (have?.status !== 'done') {
+      showAnswer(q, { status: 'loading', books: [] });
+      const input = await askInput(q);
+      if (!input.token && signedInNow()) { showAnswer(q, { status: 'no-token', books: [] }); return; }
+      showAnswer(q, await askClaude(input, { onBooks: (books) => showAnswer(q, { status: 'loading', books }) }));
+    }
+    await addFromWeb(q);
+  }
+
+  // The slower half: Claude reads the web for books the first picks missed.
+  async function addFromWeb(q) {
     const first = claudeAnswers.get(q);
     if (first?.status !== 'done' || ['loading', 'done'].includes(first.more?.status)) return;
     showAnswer(q, { ...first, more: { status: 'loading', books: [] } });
@@ -1713,47 +1743,44 @@ import { webEnabled, wake, askClaude, inArchive } from './lib/ask.mjs?v=c4a6519c
   }
 
   const ASK_LINES = {
-    'signed-out': 'Claude’s picks are for the owner of this app. If that’s you, sign in and search again.',
+    'signed-out': 'Only the archive is searched when you’re signed out. If this is your app, sign in and search again.',
     'no-token': 'Your sign-in couldn’t be confirmed. Search again, or sign out and back in.',
-    'not-owner': 'Claude’s picks are only for the owner of this app.',
-    'day-cap': 'You’ve reached today’s limit for questions to Claude. It resets at midnight, Central time.',
+    'not-owner': 'This account can only search the archive.',
+    'day-cap': 'You’ve reached today’s limit for searches beyond the archive. It resets at midnight, Central time.',
   };
-  const askLine = (status, line) => `<div role="status">${line ? `<p class="asksearch-mode" data-state="${status}">${status === 'loading' ? ico('search') : ''}<span>${line}</span></p>` : ''}</div>`;
-
-  // One place for every state. The archive's own matches sit underneath in all
-  // of them, so a failure here never leaves an empty screen.
-  function askResults(q) {
+  // The one line above the list that says whether more is coming.
+  function askStatus(q) {
     const a = claudeAnswers.get(q);
     if (!a) return '';
-    const rows = (books) => (books.length ? `<ul class="rows">${books.map(webRow).join('')}</ul>` : '');
-    const line = ASK_LINES[a.status] || {
-      loading: a.books.length ? 'Claude is still choosing.' : 'Claude is choosing by your taste.',
-      failed: 'Claude didn’t finish. Search again to retry.',
-      done: a.books.length ? '' : 'Claude found nothing worth recommending for this.',
-    }[a.status];
-    const m = a.more;
-    const moreLine = m && (ASK_LINES[m.status] || {
-      loading: 'Claude is searching the web. This can take half a minute.',
-      failed: 'The web search didn’t finish.',
-      done: m.books.length ? '' : 'The web search found nothing to add.',
-    }[m.status]);
-    const button = a.status === 'done' && !['loading', 'done'].includes(m?.status)
-      ? `<button class="btn webpicks-more" data-action="ask-web">${m ? 'Search the web again' : 'Search the web for more'}</button>` : '';
-    return `<section class="webpicks" aria-labelledby="webpicks-h">
-      <h2 class="webpicks-h" id="webpicks-h">Claude’s picks</h2>
-      ${rows(a.books)}
-      ${askLine(a.status, line)}
-      ${m ? `<h2 class="webpicks-h webpicks-h2">From the web</h2>${rows(m.books)}${askLine(m.status, moreLine)}` : ''}
-      ${button}
-    </section>`;
+    const status = a.status === 'done' ? a.more?.status || 'loading' : a.status;
+    const line = ASK_LINES[status] || {
+      loading: a.books.length ? 'Looking for more books.' : 'Choosing books by your taste.',
+      failed: 'Part of the search didn’t finish. Search again to retry.',
+      done: '',
+    }[status];
+    return `<div role="status">${line ? `<p class="asksearch-mode" data-state="${status}">${status === 'loading' ? ico('search') : ''}<span>${line}</span></p>` : ''}</div>`;
   }
 
-  function webRow(book, i) {
-    const known = inArchive(book, FEED.books);
-    if (known) return feedRow({ e: known, s: scoreOf(known), note: [book.why, book.caution && `Against it: ${book.caution}`].filter(Boolean).join(' ') }, i);
+  const askWaiting = (q) => {
+    const a = claudeAnswers.get(q);
+    return a?.status === 'loading' || (a?.status === 'done' && (a.more?.status || 'loading') === 'loading');
+  };
+
+  // Everything Claude has returned for a question, each book once.
+  function claudeBooks(q) {
+    const a = claudeAnswers.get(q);
+    const out = [];
+    for (const book of [...(a?.books || []), ...(a?.more?.books || [])]) {
+      if (!inArchive(book, out.map((o) => ({ book: o })))) out.push(book);
+    }
+    return out;
+  }
+
+  function claudeRow({ book, known }, i) {
+    if (known) return feedRow({ e: known, s: scoreOf(known), archived: true, note: [book.why, book.caution && `Against it: ${book.caution}`].filter(Boolean).join(' ') }, i);
     const meta = [book.year, book.kind, book.translator && `translated by ${book.translator}`].filter(Boolean).join(' · ');
     const shops = RETAILERS.map((r) => ({ r, link: linkFor(r.id, book) })).filter((x) => x.link);
-    return `<li><article class="webpick">
+    return `<li><article class="webpick" data-family="${i % 4}">
       <h3 class="row-title">${esc(book.title)}<span class="row-author">${esc(book.author)}</span></h3>
       <p class="row-meta">${esc(meta)}</p>
       <p class="webpick-why">${esc(book.why)}</p>
@@ -1771,7 +1798,15 @@ import { webEnabled, wake, askClaude, inArchive } from './lib/ask.mjs?v=c4a6519c
     const q = state.sqRun.trim();
     const found = q ? keywordSearch(q, 200) : null;
 
-    const rows = found ? found.results.slice(0, state.searchLimit) : [];
+    // One list: what Claude chose, then the rest of what the archive matched. A
+    // book in both appears once, where Claude put it.
+    const asked = claudeAnswers.has(q);
+    const picks = claudeBooks(q).map((book) => ({ book, known: inArchive(book, FEED.books) }));
+    const taken = new Set(picks.map((p) => p.known).filter(Boolean));
+    const matches = found ? found.results.filter((r) => !taken.has(r.e)) : [];
+    const rows = matches.slice(0, state.searchLimit);
+    const total = found ? picks.length + found.total - (found.results.length - matches.length) : 0;
+    const waiting = asked && askWaiting(q);
 
     return `
       ${viewHead({
@@ -1780,7 +1815,7 @@ import { webEnabled, wake, askClaude, inArchive } from './lib/ask.mjs?v=c4a6519c
         lede: hasProfile()
           ? `Describe the book you want. Where two books answer equally well, your profile decides the order.`
           : `Describe the book you want. This reads ${esc(String(FEED.books.length))} books the press has written about${webEnabled() ? '' : ', and nothing outside them'}.`,
-        aside: found ? `${found.total} match${found.total === 1 ? '' : 'es'}` : '',
+        aside: found ? `${total} match${total === 1 ? '' : 'es'}` : '',
       })}
 
       <form class="asksearch" id="askform" role="search">
@@ -1795,20 +1830,22 @@ import { webEnabled, wake, askClaude, inArchive } from './lib/ask.mjs?v=c4a6519c
         <p class="asksearch-note">Plain sentences work. So do lengths, years, “in translation”, and “like <em>Trust</em>”.</p>
       </form>
 
-      ${q ? askResults(q) : ''}
+      ${asked ? askStatus(q) : ''}
 
       ${!q ? `<div class="asksearch-eg">
         <p class="eyebrow">Try one of these</p>
         <div class="asksearch-chips">${SEARCH_EXAMPLES.map((x) =>
           `<button class="chip" data-action="example" data-q="${esc(x)}">${esc(x)}</button>`).join('')}</div>
         <p class="asksearch-limit">Every match comes from what a critic or a publisher wrote about the book. Ask for a family saga in translation and it finds one; ask for something that feels like early Denis Johnson and it is guessing.</p>
-      </div>` : `${claudeAnswers.has(q) ? '<h2 class="webpicks-h">In the archive</h2>' : ''}${readback(found)}`}
+      </div>` : picks.length || waiting ? '' : readback(found)}
 
-      ${q ? (rows.length
-        ? `<ul class="rows">${rows.map(searchRow).join('')}</ul>${
-          rows.length < found.results.length
-            ? moreBtn(rows.length, found.results.length, 'more-search')
+      ${q ? (picks.length || rows.length
+        ? `<ul class="rows search-feed">${picks.map(claudeRow).join('')}${
+          rows.map((r, i) => searchRow({ ...r, archived: asked }, i + picks.length)).join('')}</ul>${
+          rows.length < matches.length
+            ? moreBtn(rows.length, matches.length, 'more-search')
             : ''}`
+        : waiting ? ''
         : `<div class="panel panel-empty"><h2>Nothing in the archive answers that</h2>
            <p>No book here matched on a band, on the text, or on length. Try the subject on its own, or name a book you want something like.</p>
            <button class="btn btn-solid" data-action="clear-search">Start again</button></div>`) : ''}`;
@@ -1894,7 +1931,7 @@ import { webEnabled, wake, askClaude, inArchive } from './lib/ask.mjs?v=c4a6519c
   }
 
   function searchRow(row, i) {
-    return feedRow({ e: row.e, s: scoreOf(row.e), note: row.why, hit: new Set(row.matchedTags) }, i);
+    return feedRow({ e: row.e, s: scoreOf(row.e), archived: row.archived, note: row.why, hit: new Set(row.matchedTags) }, i);
   }
 
   // What the app understood, in the app's own vocabulary, before any result.
@@ -3585,7 +3622,6 @@ import { webEnabled, wake, askClaude, inArchive } from './lib/ask.mjs?v=c4a6519c
           $('sq')?.focus();
           announce('Search cleared.');
           break;
-        case 'ask-web': startWeb(state.sqRun.trim()); break;
         case 'example':
           state.sq = btn.dataset.q;
           queueSearch({ now: true, web: true });
