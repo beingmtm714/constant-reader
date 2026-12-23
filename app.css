@@ -1945,6 +1945,8 @@ button.tag { cursor: pointer; }
 .webpicks .rows { margin-top: 14px; }
 /* The view's own gap is set for sections; a heading sits closer to what it names. */
 .view > .webpicks-h { margin-bottom: -20px; }
+.webpicks-h2 { margin-top: 28px; }
+.webpicks-more { margin-top: 18px; }
 .webpick {
   padding: 18px 16px; border: 1px solid var(--hairline);
   border-radius: var(--radius); background: var(--malachite);
@@ -1956,7 +1958,7 @@ button.tag { cursor: pointer; }
 .webpick-links > * { padding: 11px 0; }
 .webpick-links a { color: var(--porcelain); text-decoration: underline; text-underline-offset: 3px; }
 
-/* What the web search is doing, or why it has nothing to show. */
+/* What Claude is doing, or why it has nothing to show. */
 .asksearch-mode {
   display: flex; align-items: center; gap: 8px;
   margin: 14px 0 0; font-size: 14px; color: var(--muted-ink);

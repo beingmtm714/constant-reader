@@ -8,20 +8,20 @@
    browser and the build can never disagree about what a number means. This file
    decides what is shown and in what order. */
 
-import * as saved from './lib/saved-books.mjs?v=26e6c753e9';
-import { RETAILERS, linkFor, canFindCopy } from './lib/retailers.mjs?v=26e6c753e9';
-import { createAnalytics } from './lib/analytics.mjs?v=26e6c753e9';
-import { buildTasteModel, tunedTotal, explore, MIN_SIGNAL, MIN_JUDGMENTS, MAX_ADJUSTMENT } from './lib/taste.mjs?v=26e6c753e9';
-import { outOfTen, RECOMMEND_AT } from './lib/recommend.mjs?v=26e6c753e9';
-import { rescore, isEmpty, bandKey, AVERSION_STRENGTHS, MAX_AVERSIONS, EMPTY as EMPTY_OVERRIDES } from './lib/overrides.mjs?v=26e6c753e9';
-import { READS, REFUSALS, MIN_PICKS, answersReady, chipsFor, groupedChipsFor, buildProfile } from './lib/onboard.mjs?v=26e6c753e9';
-import * as sync from './lib/sync.mjs?v=26e6c753e9';
-import * as push from './lib/push.mjs?v=26e6c753e9';
-import { jacketFor } from './lib/jacket.mjs?v=26e6c753e9';
-import { cleanBlurb, bestBlurb } from './lib/blurb.mjs?v=26e6c753e9';
-import { coverFor, fillsSlot } from './lib/cover.mjs?v=26e6c753e9';
-import { buildIndex as buildSearchIndex, search as runSearch, EXAMPLES as SEARCH_EXAMPLES } from './lib/search.mjs?v=26e6c753e9';
-import { webEnabled, askWeb, inArchive } from './lib/ask.mjs?v=26e6c753e9';
+import * as saved from './lib/saved-books.mjs?v=c4a6519c4e';
+import { RETAILERS, linkFor, canFindCopy } from './lib/retailers.mjs?v=c4a6519c4e';
+import { createAnalytics } from './lib/analytics.mjs?v=c4a6519c4e';
+import { buildTasteModel, tunedTotal, explore, MIN_SIGNAL, MIN_JUDGMENTS, MAX_ADJUSTMENT } from './lib/taste.mjs?v=c4a6519c4e';
+import { outOfTen, RECOMMEND_AT } from './lib/recommend.mjs?v=c4a6519c4e';
+import { rescore, isEmpty, bandKey, AVERSION_STRENGTHS, MAX_AVERSIONS, EMPTY as EMPTY_OVERRIDES } from './lib/overrides.mjs?v=c4a6519c4e';
+import { READS, REFUSALS, MIN_PICKS, answersReady, chipsFor, groupedChipsFor, buildProfile } from './lib/onboard.mjs?v=c4a6519c4e';
+import * as sync from './lib/sync.mjs?v=c4a6519c4e';
+import * as push from './lib/push.mjs?v=c4a6519c4e';
+import { jacketFor } from './lib/jacket.mjs?v=c4a6519c4e';
+import { cleanBlurb, bestBlurb } from './lib/blurb.mjs?v=c4a6519c4e';
+import { coverFor, fillsSlot } from './lib/cover.mjs?v=c4a6519c4e';
+import { buildIndex as buildSearchIndex, search as runSearch, EXAMPLES as SEARCH_EXAMPLES } from './lib/search.mjs?v=c4a6519c4e';
+import { webEnabled, wake, askClaude, inArchive } from './lib/ask.mjs?v=c4a6519c4e';
 
 (() => {
   'use strict';
@@ -1664,44 +1664,87 @@ import { webEnabled, askWeb, inArchive } from './lib/ask.mjs?v=26e6c753e9';
     limit,
   });
 
-  // The web half of a search (lib/ask.mjs). Called when a question is submitted
-  // and never while one is being typed: each one is a real web search on a paid
-  // key. Answers are kept for the session, so going back to one is instant.
-  const webAnswers = new Map();
-  async function startWeb(q) {
-    if (!webEnabled() || !q) return;
-    if (['loading', 'done'].includes(webAnswers.get(q)?.status)) return;
-    const show = (answer) => {
-      webAnswers.set(q, answer);
-      if (state.view === 'search' && state.sqRun.trim() === q) render();
-    };
-    show({ status: 'loading', books: [] });
+  // Claude's half of a search (lib/ask.mjs). Called when a question is submitted
+  // and never while one is being typed, because each one costs money. Answers
+  // are kept for the session, so going back to one is instant.
+  //   { status, books, more: { status, books } }   more is the web search
+  const claudeAnswers = new Map();
+  const askInput = async (q) => {
     const named = (rows) => rows.slice(0, 60).map((e) => ({ title: e.book.title, author: e.book.author || '' }));
-    show(await askWeb({
-      q,
-      token: signedInNow() ? await sync.idToken() : null,
+    // Firebase can stall while restoring a session. Without a limit the screen
+    // would say "choosing" for as long as it stayed open.
+    const token = signedInNow()
+      ? await Promise.race([sync.idToken(), new Promise((r) => setTimeout(r, 10000, null))]) : null;
+    return {
+      q, token,
       saved: named(saved.listSaved(verdicts, FEED.books, 'recent')),
       passed: named(FEED.books.filter(passed)),
-    }));
+    };
+  };
+  const showAnswer = (q, answer) => {
+    claudeAnswers.set(q, answer);
+    if (state.view === 'search' && state.sqRun.trim() === q) render();
+  };
+
+  async function startAsk(q) {
+    if (!webEnabled() || !q) return;
+    if (['loading', 'done'].includes(claudeAnswers.get(q)?.status)) return;
+    showAnswer(q, { status: 'loading', books: [] });
+    const input = await askInput(q);
+    if (!input.token && signedInNow()) { showAnswer(q, { status: 'no-token', books: [] }); return; }
+    showAnswer(q, await askClaude(input, { onBooks: (books) => showAnswer(q, { status: 'loading', books }) }));
   }
 
-  // Six states, one place. The archive's own matches sit underneath in all of
-  // them, so a failure here never leaves an empty screen.
-  function webResults(q) {
-    const web = webAnswers.get(q);
-    if (!web) return '';
-    const line = {
-      loading: `${ico('search')}<span>Searching the web and choosing by your taste. This can take half a minute.</span>`,
-      'signed-out': '<span>Web search belongs to the owner of this app. If that’s you, sign in and search again.</span>',
-      'not-owner': '<span>Web search is only open to the owner of this app.</span>',
-      'day-cap': '<span>You’ve reached today’s limit for web searches. It resets at midnight, Central time.</span>',
-      failed: '<span>The web search didn’t finish. Search again to retry.</span>',
-      done: web.books.length ? '' : '<span>The web search found nothing worth recommending for this.</span>',
-    }[web.status];
+  async function startWeb(q) {
+    const first = claudeAnswers.get(q);
+    if (first?.status !== 'done' || ['loading', 'done'].includes(first.more?.status)) return;
+    showAnswer(q, { ...first, more: { status: 'loading', books: [] } });
+    const input = await askInput(q);
+    const more = !input.token && signedInNow() ? { status: 'no-token', books: [] }
+      : await askClaude({ ...input, web: true, shown: first.books.map(({ title, author }) => ({ title, author })) });
+    showAnswer(q, { ...first, more });
+  }
+
+  let wokeAt = 0;
+  function wakeAsk() {
+    if (!webEnabled() || !signedInNow() || Date.now() - wokeAt < 240000) return;
+    wokeAt = Date.now();
+    wake();
+  }
+
+  const ASK_LINES = {
+    'signed-out': 'Claude’s picks are for the owner of this app. If that’s you, sign in and search again.',
+    'no-token': 'Your sign-in couldn’t be confirmed. Search again, or sign out and back in.',
+    'not-owner': 'Claude’s picks are only for the owner of this app.',
+    'day-cap': 'You’ve reached today’s limit for questions to Claude. It resets at midnight, Central time.',
+  };
+  const askLine = (status, line) => `<div role="status">${line ? `<p class="asksearch-mode" data-state="${status}">${status === 'loading' ? ico('search') : ''}<span>${line}</span></p>` : ''}</div>`;
+
+  // One place for every state. The archive's own matches sit underneath in all
+  // of them, so a failure here never leaves an empty screen.
+  function askResults(q) {
+    const a = claudeAnswers.get(q);
+    if (!a) return '';
+    const rows = (books) => (books.length ? `<ul class="rows">${books.map(webRow).join('')}</ul>` : '');
+    const line = ASK_LINES[a.status] || {
+      loading: a.books.length ? 'Claude is still choosing.' : 'Claude is choosing by your taste.',
+      failed: 'Claude didn’t finish. Search again to retry.',
+      done: a.books.length ? '' : 'Claude found nothing worth recommending for this.',
+    }[a.status];
+    const m = a.more;
+    const moreLine = m && (ASK_LINES[m.status] || {
+      loading: 'Claude is searching the web. This can take half a minute.',
+      failed: 'The web search didn’t finish.',
+      done: m.books.length ? '' : 'The web search found nothing to add.',
+    }[m.status]);
+    const button = a.status === 'done' && !['loading', 'done'].includes(m?.status)
+      ? `<button class="btn webpicks-more" data-action="ask-web">${m ? 'Search the web again' : 'Search the web for more'}</button>` : '';
     return `<section class="webpicks" aria-labelledby="webpicks-h">
-      <h2 class="webpicks-h" id="webpicks-h">From the web</h2>
-      <div role="status">${line ? `<p class="asksearch-mode" data-state="${web.status}">${line}</p>` : ''}</div>
-      ${web.books.length ? `<ul class="rows">${web.books.map(webRow).join('')}</ul>` : ''}
+      <h2 class="webpicks-h" id="webpicks-h">Claude’s picks</h2>
+      ${rows(a.books)}
+      ${askLine(a.status, line)}
+      ${m ? `<h2 class="webpicks-h webpicks-h2">From the web</h2>${rows(m.books)}${askLine(m.status, moreLine)}` : ''}
+      ${button}
     </section>`;
   }
 
@@ -1717,14 +1760,14 @@ import { webEnabled, askWeb, inArchive } from './lib/ask.mjs?v=26e6c753e9';
       ${book.caution ? `<p class="webpick-caution"><b>Against it:</b> ${esc(book.caution)}</p>` : ''}
       <p class="webpick-links">
         ${/^https?:\/\//.test(book.source?.url || '')
-          ? `<a href="${esc(book.source.url)}" target="_blank" rel="noopener noreferrer">Read about it at ${esc(book.source.name)}</a>`
-          : '<span>No page found to check this one against</span>'}
+          ? `<a href="${esc(book.source.url)}" target="_blank" rel="noopener noreferrer">Read about it at ${esc(book.source.name)}</a>` : ''}
         ${shops.map(({ r, link }) => `<a href="${esc(link.url)}" target="_blank" rel="noopener noreferrer">${esc(r.name)}</a>`).join('')}
       </p>
     </article></li>`;
   }
 
   function viewSearch() {
+    wakeAsk();
     const q = state.sqRun.trim();
     const found = q ? keywordSearch(q, 200) : null;
 
@@ -1752,14 +1795,14 @@ import { webEnabled, askWeb, inArchive } from './lib/ask.mjs?v=26e6c753e9';
         <p class="asksearch-note">Plain sentences work. So do lengths, years, “in translation”, and “like <em>Trust</em>”.</p>
       </form>
 
-      ${q ? webResults(q) : ''}
+      ${q ? askResults(q) : ''}
 
       ${!q ? `<div class="asksearch-eg">
         <p class="eyebrow">Try one of these</p>
         <div class="asksearch-chips">${SEARCH_EXAMPLES.map((x) =>
           `<button class="chip" data-action="example" data-q="${esc(x)}">${esc(x)}</button>`).join('')}</div>
         <p class="asksearch-limit">Every match comes from what a critic or a publisher wrote about the book. Ask for a family saga in translation and it finds one; ask for something that feels like early Denis Johnson and it is guessing.</p>
-      </div>` : `${webAnswers.has(q) ? '<h2 class="webpicks-h">In the archive</h2>' : ''}${readback(found)}`}
+      </div>` : `${claudeAnswers.has(q) ? '<h2 class="webpicks-h">In the archive</h2>' : ''}${readback(found)}`}
 
       ${q ? (rows.length
         ? `<ul class="rows">${rows.map(searchRow).join('')}</ul>${
@@ -1796,7 +1839,7 @@ import { webEnabled, askWeb, inArchive } from './lib/ask.mjs?v=26e6c753e9';
       if (q === state.sqRun) {
         setSearching(false);
         // The words already settled while being typed; Return still means search.
-        if (web) startWeb(q);
+        if (web) startAsk(q);
         return;
       }
       // An index that already exists costs nothing, so the spinner is only put
@@ -1824,7 +1867,7 @@ import { webEnabled, askWeb, inArchive } from './lib/ask.mjs?v=26e6c753e9';
           const next = $('sq');
           if (next) { next.focus(); try { next.setSelectionRange(at, end); } catch { /* not selectable */ } }
         }
-        if (web) startWeb(q);
+        if (web) startAsk(q);
       };
       if (!heavy) { go(); return; }
       // Two frames, so the spinner is painted before the work that blocks the
@@ -3542,6 +3585,7 @@ import { webEnabled, askWeb, inArchive } from './lib/ask.mjs?v=26e6c753e9';
           $('sq')?.focus();
           announce('Search cleared.');
           break;
+        case 'ask-web': startWeb(state.sqRun.trim()); break;
         case 'example':
           state.sq = btn.dataset.q;
           queueSearch({ now: true, web: true });
